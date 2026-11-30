@@ -1,4 +1,4 @@
-import { buildGeocodeUrl, buildPhotonUrl, cleanQuery, parseGeocode, parsePhoton } from "@/lib/geocode";
+import { buildGeocodeUrl, buildPhotonReverseUrl, buildPhotonUrl, cleanQuery, parseGeocode, parsePhoton, parsePhotonReverse } from "@/lib/geocode";
 import { getJson, json, jsonError, limit } from "@/lib/http";
 import { parseCoordinate } from "@/lib/weather";
 
@@ -18,6 +18,16 @@ export async function GET(req: Request): Promise<Response> {
   if (limited) return limited;
 
   const params = new URL(req.url).searchParams;
+
+  // Reverse: the device's own coordinates (already rounded to ~1 km) → the area's name.
+  if (params.get("reverse") === "1") {
+    const lat = parseCoordinate(params.get("lat"), -90, 90);
+    const lon = parseCoordinate(params.get("lon"), -180, 180);
+    if (lat === null || lon === null) return jsonError("Invalid coordinates.", 400);
+    const raw = await getJson(buildPhotonReverseUrl(lat, lon), { timeoutMs: 4000, revalidate: 86400 });
+    return json({ result: raw ? parsePhotonReverse(raw, lat, lon) : null }, { cache: "private, max-age=3600" });
+  }
+
   const q = cleanQuery(params.get("q"));
   if (!q) return jsonError("Type at least 2 characters.", 400);
   const lat = parseCoordinate(params.get("lat"), -90, 90);

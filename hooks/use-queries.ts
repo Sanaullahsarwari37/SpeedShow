@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import type { GeoPlace, NetworkInfo, WeatherData } from "@/lib/types";
 
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;

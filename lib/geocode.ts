@@ -99,6 +99,43 @@ export function parsePhoton(d: unknown): GeoPlace[] {
   return out;
 }
 
+/** Photon reverse geocoding: the address area around a coordinate. */
+export function buildPhotonReverseUrl(lat: number, lon: number, lang = "en"): string {
+  const u = new URL("https://photon.komoot.io/reverse");
+  u.searchParams.set("lat", String(lat));
+  u.searchParams.set("lon", String(lon));
+  u.searchParams.set("lang", lang);
+  u.searchParams.set("limit", "1");
+  return u.toString();
+}
+
+/**
+ * Nearest address → a place label like "Sector 2, Bucharest" / "Ilfov, Romania".
+ * The coordinates stay the device's own; only the names come from the map.
+ */
+export function parsePhotonReverse(d: unknown, lat: number, lon: number): GeoPlace | null {
+  const features = (d as Json | null)?.features;
+  const p = (Array.isArray(features) ? ((features[0] as Json | undefined)?.properties as Json | undefined) : undefined) ?? null;
+  if (!p) return null;
+  const city = str(p.city) ?? str(p.locality) ?? str(p.county);
+  const area = str(p.district) ?? str(p.suburb) ?? (str(p.osm_key) === "place" ? str(p.name) : null);
+  const name = city ? (area && area !== city ? `${area}, ${city}` : city) : (area ?? str(p.state) ?? str(p.country));
+  if (!name) return null;
+  const state = str(p.state);
+  return {
+    id: `gps:${lat},${lon}`,
+    name,
+    admin1: state && !name.includes(state) ? state : null,
+    country: str(p.country),
+    countryCode: str(p.countrycode)?.toUpperCase() ?? null,
+    latitude: lat,
+    longitude: lon,
+    timezone: null,
+    kind: "Precise",
+    precise: true,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Open-Meteo (GeoNames): fallback when Photon is unavailable          */
 /* ------------------------------------------------------------------ */

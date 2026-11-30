@@ -125,7 +125,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
               <span className="font-mono text-[0.85rem]">{data.asn ?? "—"}</span>
               {data.org && data.org !== data.isp ? <span className="block truncate text-xs font-normal text-muted-foreground">{data.org}</span> : null}
             </Cell>
-            <Cell icon={MapPin} label="Location">
+            <Cell icon={MapPin} label="Approx. location (from IP)">
               <span aria-hidden="true" className="me-1.5">
                 {flagEmoji(data.countryCode)}
               </span>

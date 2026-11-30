@@ -272,6 +272,7 @@ export function SpeedTest() {
         placeLabel={placeLabel}
         hasLocation={hasLocation}
         custom={place !== null}
+        precise={place?.precise === true}
         onSelectPlace={setPlace}
         near={near}
         onRetry={retryWeather}

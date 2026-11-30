@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, LocateFixed, Search, X } from "lucide-react";
+import { Crosshair, Loader2, LocateFixed, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { useGeocode, type LatLon } from "@/hooks/use-queries";
+import { fetchJson, useGeocode, type LatLon } from "@/hooks/use-queries";
 import type { GeoPlace } from "@/lib/types";
 import { cn, flagEmoji, joinParts } from "@/lib/utils";
 import { SKY_CONTROL } from "@/components/weather/styles";
@@ -36,6 +36,43 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
     setOpen(false);
   };
 
+  // Precise location from the device (GPS / Wi-Fi), far closer than IP geolocation.
+  const [locating, setLocating] = React.useState(false);
+  const [geoError, setGeoError] = React.useState<string | null>(null);
+  const locate = () => {
+    setGeoError(null);
+    if (!("geolocation" in navigator)) {
+      setGeoError("This browser can't share its location. Search for your town instead.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        // ~1 km is plenty for weather and keeps the exact position private.
+        const lat = Math.round(pos.coords.latitude * 100) / 100;
+        const lon = Math.round(pos.coords.longitude * 100) / 100;
+        let place: GeoPlace = { id: `gps:${lat},${lon}`, name: "Your location", admin1: null, country: null, countryCode: null, latitude: lat, longitude: lon, timezone: null, kind: "Precise", precise: true };
+        try {
+          const { result } = await fetchJson<{ result: GeoPlace | null }>(`/api/geocode?reverse=1&lat=${lat}&lon=${lon}`);
+          if (result) place = result;
+        } catch {
+          /* keep the unnamed point: the weather is still for the right place */
+        }
+        setLocating(false);
+        pick(place);
+      },
+      (err) => {
+        setLocating(false);
+        setGeoError(
+          err.code === err.PERMISSION_DENIED
+            ? "Location access is blocked. Allow it in your browser's site settings, or search for your town."
+            : "Couldn't get a location fix. Try again, or search for your town.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 5 * 60_000 },
+    );
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -57,7 +94,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
   };
 
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("relative flex items-center gap-2", className)}>
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
@@ -137,10 +174,28 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           {showList && !isFetching ? (results.length ? `${results.length} ${results.length === 1 ? "place" : "places"} found. Use the arrow keys to choose.` : isError ? "Search isn't responding." : "No places found.") : ""}
         </p>
       </div>
+      <Button
+        variant="surface"
+        size="icon"
+        onClick={locate}
+        disabled={locating}
+        aria-label={locating ? "Finding your precise location" : "Use my precise location"}
+        title="Use my precise location (GPS / Wi-Fi)"
+      >
+        {locating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Crosshair aria-hidden="true" />}
+      </Button>
       {custom ? (
-        <Button variant="surface" size="icon" onClick={() => pick(null)} aria-label="Back to my location" title="Back to my location">
+        <Button variant="surface" size="icon" onClick={() => pick(null)} aria-label="Back to the location from my connection" title="Back to the location from my connection">
           <LocateFixed aria-hidden="true" />
         </Button>
+      ) : null}
+      {geoError ? (
+        <p role="alert" className="absolute end-0 top-full z-30 mt-2 max-w-xs rounded-[var(--radius-tile)] border border-border bg-surface px-3 py-2 text-xs text-foreground shadow-[var(--popover-shadow)]">
+          {geoError}
+          <button type="button" onClick={() => setGeoError(null)} className="ms-2 font-medium underline underline-offset-2">
+            Dismiss
+          </button>
+        </p>
       ) : null}
     </div>
   );

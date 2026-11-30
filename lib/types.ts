@@ -37,6 +37,8 @@ export interface GeoPlace {
   timezone: string | null;
   /** What the place is: "Country", "Province / state", "District", "City", "Town", "Village"… */
   kind?: string | null;
+  /** Set when the place came from the device's own location (GPS / Wi-Fi), not a search. */
+  precise?: boolean;
 }
 
 export interface WeatherCurrent {

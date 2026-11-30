@@ -35,6 +35,8 @@ interface Props {
   placeLabel: string;
   hasLocation: boolean;
   custom: boolean;
+  /** The place is the device's own precise location. */
+  precise?: boolean;
   onSelectPlace: (p: GeoPlace | null) => void;
   /** The visitor's detected location, to rank nearby search results first. */
   near?: LatLon | null;
@@ -95,7 +97,7 @@ function useCurrentHours(raw: WeatherData | undefined): WeatherData | undefined 
   }, [raw, now]);
 }
 
-export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
+export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, precise = false, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
   const data = useCurrentHours(raw);
   const s = useSunState(data);
 
@@ -188,10 +190,10 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             >
               <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-1.5 text-sm font-medium text-white/90">
-                {custom ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
+                {custom && !precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" title={placeLabel}>{placeLabel}</span>
                 <Chip tone="sky" className="ms-1 uppercase">
-                  {custom ? "Searched" : "Your location"}
+                  {precise ? "Precise location" : custom ? "Searched" : "Approx. location"}
                 </Chip>
               </p>
               <div className="relative z-10 mt-4">
