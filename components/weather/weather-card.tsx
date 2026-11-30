@@ -14,7 +14,7 @@ import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
-import { WeatherIcon } from "@/components/weather/weather-icon";
+import { WeatherIcon, WeatherIconDefs } from "@/components/weather/weather-icon";
 import { cToF, formatClock, isoMinutes, kmhToMph } from "@/lib/format";
 import type { LatLon } from "@/hooks/use-queries";
 import type { GeoPlace, WeatherData } from "@/lib/types";
@@ -122,6 +122,7 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
 
   return (
     <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-24 pt-10 sm:pt-14">
+      <WeatherIconDefs />
       <SectionIntro
         id="weather-title"
         eyebrow="Weather"
@@ -179,7 +180,7 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
               <div className="relative z-10 mt-4">
                 <div className="flex items-start text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">
                   {t(c.temp)}
-                  <WeatherIcon code={c.code} isDay={s.isUp} className="ms-3 mt-2 size-10 text-white/90 sm:size-12" />
+                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-mt-1 ms-2 size-16 drop-shadow-[0_6px_16px_rgba(0,0,0,0.18)] sm:size-20" />
                 </div>
                 <p className="mt-2 text-lg font-semibold">{c.label ?? desc.label}</p>
                 <p className="text-sm text-white/80">

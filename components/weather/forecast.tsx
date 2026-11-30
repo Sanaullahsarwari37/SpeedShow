@@ -187,8 +187,8 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           </svg>
           <ol className="relative flex">
             {hours.map((h, i) => (
-              <li key={h.time} title={h.label} className="flex shrink-0 snap-start flex-col items-center gap-1.5 pt-2 pb-1" style={{ width: COL }}>
-                <WeatherIcon code={h.code} isDay={h.isDay} className="size-5 text-foreground/85" />
+              <li key={h.time} title={h.label} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
+                <WeatherIcon code={h.code} isDay={h.isDay} className="size-8" />
                 <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
@@ -248,12 +248,12 @@ export function DailyForecast({
               aria-label={`${dayName(d.date, i)}${d.label ? `, ${d.label}` : ""}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of rain${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
               onClick={() => onSelect(i)}
               className={cn(
-                "grid w-full grid-cols-[3rem_1.5rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
+                "grid w-full grid-cols-[3rem_2rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
                 selected === i ? "bg-foreground/[0.06] ring-1 ring-border" : "hover:bg-foreground/[0.03]",
               )}
             >
               <span className="font-medium">{dayName(d.date, i)}</span>
-              <WeatherIcon code={d.code} className="size-5 text-foreground/85" />
+              <WeatherIcon code={d.code} className="size-8" />
               <span className={cn("flex items-center gap-0.5 text-[0.7rem] tabular-nums", d.precipProb >= 20 ? "text-sky-600 dark:text-sky-200" : "text-transparent")}>
                 <Droplet className="size-3" aria-hidden="true" />
                 {Math.round(d.precipProb)}%

@@ -565,6 +565,76 @@
   .beam::before {
     display: none;
   }
+  /* Drops and flakes would freeze on their last, invisible frame: hold them still instead. */
+  .wi-live .wi-fall,
+  .wi-live .wi-flake,
+  .wi-live .wi-sun,
+  .wi-live .wi-bolt {
+    animation: none !important;
+  }
+}
+
+/* ---------- Weather icon motion (only the large current-conditions icon: .wi-live) ---------- */
+@keyframes wi-fall {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(5px);
+    opacity: 0;
+  }
+}
+@keyframes wi-flake {
+  0% {
+    transform: translate(0, -3px) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(1.5px, 5px) rotate(90deg);
+    opacity: 0;
+  }
+}
+@keyframes wi-breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes wi-flash {
+  0%,
+  70%,
+  100% {
+    opacity: 1;
+  }
+  74% {
+    opacity: 0.35;
+  }
+  78% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.5;
+  }
+}
+.wi-live .wi-fall {
+  animation: wi-fall 1.1s linear infinite both;
+}
+.wi-live .wi-flake {
+  animation: wi-flake 2.6s linear infinite both;
+}
+.wi-live .wi-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wi-breathe 6s ease-in-out infinite;
+}
+.wi-live .wi-bolt {
+  animation: wi-flash 3.4s linear infinite;
 }
 
 /* Windows High Contrast / forced colours: gradient text would be invisible, decorative effects are noise. */
