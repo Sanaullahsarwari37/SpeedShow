@@ -2,8 +2,8 @@
  * SpeedShow measurement engine, built on the official @cloudflare/speedtest
  * library (the engine behind speed.cloudflare.com).
  *
- * Order (like fast.com): download starts immediately → idle latency → upload.
- * The first tiny download doubles as the connection warm-up. Each direction
+ * Standard order (as Ookla / Cloudflare): a short idle-latency probe on the quiet line
+ * (it also opens the connection) → download → upload. Each direction
  * ramps payload sizes and stops growing once a request lasts ~1 s, so slow
  * lines finish quickly and gigabit lines still get saturated. Final bandwidth
  * is the 90th percentile of samples; latency is the median. Loaded latency
@@ -15,7 +15,7 @@ import type { SpeedMetrics } from "@/lib/types";
 export type Phase = "idle" | "download" | "latency" | "upload" | "done" | "error";
 
 /** Running phases in the order they happen. */
-export const PHASE_ORDER = ["download", "latency", "upload"] as const;
+export const PHASE_ORDER = ["latency", "download", "upload"] as const;
 
 export interface TestUpdate extends SpeedMetrics {
   phase: Phase;
@@ -40,24 +40,28 @@ const STALLED_MESSAGE = "The test stalled because no data arrived for 20 seconds
 const STALL_MS = 20_000;
 const TRACE_URL = "https://speed.cloudflare.com/cdn-cgi/trace";
 
+/**
+ * Kept short: each direction grows its request size until one request takes ~1 s, then stops,
+ * so a slow line finishes in seconds and a fast one still reaches full speed. Results use the
+ * 90th percentile of the samples, so a few per size are enough for a stable figure.
+ */
 const MEASUREMENTS = [
-  // Download first, like fast.com: the first 100 kB request also opens the connection (TLS handshake).
+  // Idle latency first, on the quiet line (the median ignores the first, handshake-slowed probe).
+  { type: "latency" as const, numPackets: 12 },
   { type: "download" as const, bytes: 1e5, count: 1, bypassMinDuration: true },
-  { type: "download" as const, bytes: 1e5, count: 5 },
-  { type: "download" as const, bytes: 1e6, count: 5 },
-  { type: "download" as const, bytes: 1e7, count: 4 },
-  { type: "download" as const, bytes: 2.5e7, count: 3 },
+  { type: "download" as const, bytes: 1e5, count: 3 },
+  { type: "download" as const, bytes: 1e6, count: 3 },
+  { type: "download" as const, bytes: 1e7, count: 3 },
+  { type: "download" as const, bytes: 2.5e7, count: 2 },
   { type: "download" as const, bytes: 1e8, count: 2 },
   // Only reached when 100 MB took under a second (≈ 800 Mbps+): lets gigabit and multi-gig lines
   // finish ramping up, as Cloudflare's own test does, instead of stopping short and reading low.
   { type: "download" as const, bytes: 2.5e8, count: 2 },
-  // Idle ping on the now-quiet line, before upload.
-  { type: "latency" as const, numPackets: 20 },
-  { type: "upload" as const, bytes: 1e5, count: 5 },
-  { type: "upload" as const, bytes: 1e6, count: 4 },
-  { type: "upload" as const, bytes: 1e7, count: 3 },
+  { type: "upload" as const, bytes: 1e5, count: 3 },
+  { type: "upload" as const, bytes: 1e6, count: 3 },
+  { type: "upload" as const, bytes: 1e7, count: 2 },
   { type: "upload" as const, bytes: 2.5e7, count: 2 },
-  { type: "upload" as const, bytes: 5e7, count: 3 },
+  { type: "upload" as const, bytes: 5e7, count: 2 },
 ];
 
 /** Cloudflare data-centre codes → city, for the most common edges. */
@@ -149,7 +153,7 @@ export async function runSpeedTest({
   return new Promise<RunResult>((resolve, reject) => {
     let settled = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
-    let phase: Phase = "download";
+    let phase: Phase = "latency";
     let live = 0;
 
     const engine = new SpeedTest({

@@ -61,7 +61,7 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
     if (ctrlRef.current) return;
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
-    setState({ ...EMPTY, phase: "download", running: true });
+    setState({ ...EMPTY, phase: "latency", running: true });
 
     // Browsers throttle hidden tabs (timers, network scheduling): note it so a low result is explained.
     let backgrounded = document.hidden;

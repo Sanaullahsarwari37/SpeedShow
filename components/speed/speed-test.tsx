@@ -47,18 +47,17 @@ const isRateUnit = (v: unknown): v is RateUnit => v === "bits" || v === "bytes";
 
 /* ----------------------------- pieces ----------------------------- */
 
-/** Download first (like fast.com), then ping on the quiet line, then upload. */
+/** The two measured directions; the short latency probe before them is part of "connecting". */
 const STEPS = [
   { phase: "download", metric: METRICS.download },
-  { phase: "latency", metric: METRICS.ping },
   { phase: "upload", metric: METRICS.upload },
 ] as const;
-const ORDER: Phase[] = [...PHASE_ORDER, "done"];
+const ORDER: Phase[] = [...PHASE_ORDER.filter((p) => p !== "latency"), "done"];
 
 function Steps({ phase }: { phase: Phase }) {
   const at = ORDER.indexOf(phase);
   return (
-    <ol className="relative mx-auto flex max-w-[18rem] items-center gap-1.5" aria-label="Test progress">
+    <ol className="relative mx-auto flex max-w-[13rem] items-center gap-1.5" aria-label="Test progress">
       {STEPS.map(({ phase: id, metric: m }, i) => {
         const active = at === i;
         const done = at > i;
@@ -163,7 +162,7 @@ export function SpeedTest() {
   const status = {
     idle: "Connecting to the nearest server…",
     download: state.liveLoaded != null ? `Measuring download · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring download speed…",
-    latency: "Measuring ping on a quiet line…",
+    latency: "Connecting to the nearest test server…",
     upload: state.liveLoaded != null ? `Measuring upload · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring upload speed…",
     done: `Tested via ${result?.server ?? "Cloudflare"}`,
     error: "",
@@ -189,7 +188,7 @@ export function SpeedTest() {
           style={cssVars({ "--d": "0.08s" })}
         >
           <Steps phase={phase} />
-          <SpeedGauge mbps={target} phase={phase} latency={state.latency} unit={rateUnit} className="mt-1" />
+          <SpeedGauge mbps={target} phase={phase} unit={rateUnit} className="mt-1" />
 
           <div className="relative mt-2 flex flex-col items-center gap-2.5">
             {running ? (
@@ -221,7 +220,7 @@ export function SpeedTest() {
             {phase === "done" && result
               ? `Test complete. Download ${speedLabel(result.download)}, upload ${speedLabel(result.upload)}, ping ${formatMs(result.latency)} milliseconds.`
               : running
-                ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Measuring ping.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
+                ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
         </Surface>
