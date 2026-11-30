@@ -16,6 +16,7 @@ export interface TestState extends SpeedMetrics {
   /** Data transferred by the test so far, bytes. */
   bytes: number;
   server: string | null;
+  colo: string | null;
   error: string | null;
   result: SpeedResult | null;
 }
@@ -33,6 +34,7 @@ const EMPTY: TestState = {
   loadedDown: null,
   loadedUp: null,
   server: null,
+  colo: null,
   error: null,
   result: null,
 };

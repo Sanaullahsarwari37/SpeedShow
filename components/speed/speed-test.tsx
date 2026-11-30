@@ -19,6 +19,7 @@ import { useNetworkInfo, useWeather } from "@/hooks/use-queries";
 import { useSpeedTest } from "@/hooks/use-speed-test";
 import { useStoredState } from "@/hooks/use-stored";
 import { useFlash } from "@/hooks/use-ui";
+import { coloDistanceKm, coloName, formatDistance } from "@/lib/colos";
 import { formatBytes, formatMs, speedLabel, type RateUnit } from "@/lib/format";
 import { rateConnection } from "@/lib/rating";
 import { PHASE_ORDER, preloadEngine, type Phase } from "@/lib/speedtest";
@@ -159,12 +160,17 @@ export function SpeedTest() {
     flashShared((await copyText(`${text} — ${url}`)) ? "done" : "failed");
   };
 
+  // The test server (nearest Cloudflare data centre on the network path) and how far away it is.
+  const colo = result?.colo ?? state.colo;
+  const km = coloDistanceKm(colo, network.data?.latitude, network.data?.longitude);
+  const serverLabel = colo ? `${coloName(colo)}${km != null ? ` · ${formatDistance(km)}` : ""}` : (result?.server ?? "Cloudflare");
+
   const status = {
     idle: "Connecting to the nearest server…",
     download: state.liveLoaded != null ? `Measuring download · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring download speed…",
-    latency: "Connecting to the nearest test server…",
+    latency: colo ? `Connected to ${serverLabel}` : "Connecting to the nearest test server…",
     upload: state.liveLoaded != null ? `Measuring upload · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring upload speed…",
-    done: `Tested via ${result?.server ?? "Cloudflare"}`,
+    done: `Tested via ${serverLabel}`,
     error: "",
   }[phase];
 
@@ -240,7 +246,7 @@ export function SpeedTest() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="hidden text-xs text-muted-foreground tabular-nums md:inline">
-                  via {result.server} · {formatBytes(state.bytes)} used
+                  via {serverLabel} · {formatBytes(state.bytes)} used
                 </span>
                 <Button size="sm" onClick={share} aria-live="polite">
                   {shared === "done" ? <Check /> : shared === "failed" ? <X /> : <Share2 />}

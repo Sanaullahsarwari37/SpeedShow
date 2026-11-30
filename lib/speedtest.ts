@@ -18,6 +18,7 @@
  *  While data is moving, a small request every 0.5 s measures latency under load (bufferbloat).
  */
 
+import { coloName } from "@/lib/colos";
 import type { SpeedMetrics } from "@/lib/types";
 
 export type Phase = "idle" | "download" | "latency" | "upload" | "done" | "error";
@@ -33,10 +34,14 @@ export interface TestUpdate extends SpeedMetrics {
   liveLoaded: number | null;
   /** Total bytes actually transferred so far (download + upload). */
   bytes: number;
+  /** Cloudflare data centre serving the test (IATA code), once known. */
+  colo: string | null;
 }
 
 export interface RunResult extends SpeedMetrics {
   server: string;
+  /** Cloudflare data centre that served the test (IATA code), when known. */
+  colo: string | null;
   /** Total bytes transferred by the test. */
   bytes: number;
 }
@@ -66,27 +71,15 @@ const CFG = {
   stallMs: 15_000,
 } as const;
 
-/** Cloudflare data-centre codes → city, for the most common edges. */
-const COLO: Record<string, string> = {
-  AMS: "Amsterdam", ARN: "Stockholm", ATL: "Atlanta", BKK: "Bangkok", BOM: "Mumbai", BUD: "Budapest", CDG: "Paris", CGK: "Jakarta",
-  DEL: "New Delhi", DFW: "Dallas", DOH: "Doha", DXB: "Dubai", EWR: "Newark", FRA: "Frankfurt", GRU: "São Paulo",
-  HKG: "Hong Kong", IAD: "Ashburn", IST: "Istanbul", JNB: "Johannesburg", KHI: "Karachi", KUL: "Kuala Lumpur",
-  LAX: "Los Angeles", LHR: "London", ISB: "Islamabad", LHE: "Lahore", MAD: "Madrid", MAN: "Manchester", MIA: "Miami",
-  MRS: "Marseille", MXP: "Milan", NRT: "Tokyo", ORD: "Chicago", OTP: "Bucharest", PRG: "Prague", RUH: "Riyadh", SEA: "Seattle", SIN: "Singapore",
-  SJC: "San Jose", SOF: "Sofia", SYD: "Sydney", TAS: "Tashkent", THR: "Tehran", WAW: "Warsaw", YYZ: "Toronto", ZRH: "Zurich", VIE: "Vienna",
-};
-const coloName = (colo: string) => (COLO[colo] ? `${COLO[colo]} (${colo})` : `Cloudflare ${colo}`);
 
-/** Which Cloudflare edge serves this visitor, e.g. "Frankfurt (FRA)". Never throws. */
-export async function fetchServerName(signal?: AbortSignal): Promise<string> {
+/** Which Cloudflare data centre serves this visitor (IATA code, e.g. "FRA"); null if unknown. Never throws. */
+export async function fetchColo(signal?: AbortSignal): Promise<string | null> {
   try {
     const res = await fetch(TRACE_URL, { signal, cache: "no-store" });
-    const colo = /^colo=([A-Z]{3})$/m.exec(await res.text())?.[1];
-    if (colo) return coloName(colo);
+    return /^colo=([A-Z]{3})$/m.exec(await res.text())?.[1] ?? null;
   } catch {
-    /* blocked by CORS or network: fall through */
+    return null; // blocked by an extension or the network
   }
-  return "Cloudflare edge";
 }
 
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
@@ -132,12 +125,27 @@ function serverTime(res: Response): number {
   return sum;
 }
 
-/** One empty request; returns its round-trip time (ms) and the serving data centre. */
-async function probe(signal: AbortSignal, precise: boolean): Promise<{ ms: number; colo: string | null }> {
+/** `signal`, also aborted after `ms` (a lost packet must not hold up the test). */
+function withTimeout(signal: AbortSignal, ms: number) {
+  const ctl = new AbortController();
+  const stop = () => ctl.abort();
+  const t = setTimeout(stop, ms);
+  signal.addEventListener("abort", stop, { once: true });
+  return { signal: ctl.signal, done: () => (clearTimeout(t), signal.removeEventListener("abort", stop)) };
+}
+
+/** One empty request; returns its round-trip time (ms) and the serving data centre. Gives up after `timeoutMs`. */
+async function probe(signal: AbortSignal, precise: boolean, timeoutMs = 3000): Promise<{ ms: number; colo: string | null }> {
   const url = `${BASE}/__down?bytes=0&r=${nonce()}`;
   const t0 = performance.now();
-  const res = await fetch(url, { signal, cache: "no-store" });
-  await res.arrayBuffer();
+  const limit = withTimeout(signal, timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: limit.signal, cache: "no-store" });
+    await res.arrayBuffer();
+  } finally {
+    limit.done();
+  }
   const wall = performance.now() - t0;
   const server = serverTime(res);
   let ms = wall;
@@ -226,9 +234,16 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   let downMeter: Meter | null = null;
   let upMeter: Meter | null = null;
   const bytes = () => (downMeter?.total ?? 0) + (upMeter?.total ?? 0);
-  const emit = (phase: Phase, live: number, liveLoaded: number | null) => onUpdate({ ...metrics, phase, live, liveLoaded, bytes: bytes() });
+  const emit = (phase: Phase, live: number, liveLoaded: number | null) => onUpdate({ ...metrics, phase, live, liveLoaded, bytes: bytes(), colo });
 
   /* ---------------- 1. Latency on the quiet line ---------------- */
+  // Which data centre anycast routed us to, looked up alongside the pings.
+  let pinging = true;
+  const coloLookup = fetchColo(signal).then((c) => {
+    colo ??= c;
+    if (pinging && c) emit("latency", 0, null); // show "Connected to …" straight away
+    return c;
+  });
   emit("latency", 0, null);
   const fail = (e: unknown): never => {
     if (signal.aborted || isAbort(e)) throw abortError();
@@ -236,18 +251,22 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   };
   // One warm-up opens the connection (DNS + TLS), then the pings go out 60 ms apart without
   // waiting for each other: about one round trip in total instead of one per ping.
-  const warm = await probe(signal, true).catch(fail);
+  // The warm-up may include DNS + TLS, so it gets longer; each ping is dropped after 3 s.
+  const warm = await probe(signal, true, 8000).catch(fail);
   colo ??= warm.colo;
-  const results = await Promise.all(
+  const settled = await Promise.allSettled(
     Array.from({ length: CFG.pings }, async (_, i) => {
       await sleep(i * CFG.pingGapMs, signal);
       return probe(signal, true);
     }),
-  ).catch(fail);
-  const pings = results.map((r) => r.ms);
+  );
+  pinging = false;
+  if (signal.aborted) throw abortError();
+  const pings = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value.ms] : []));
+  if (!pings.length) pings.push(warm.ms); // every ping lost: fall back to the warm-up's time
   metrics.latency = round1(median(pings) ?? warm.ms);
   // Jitter: mean change between consecutive pings, in the order they were sent.
-  metrics.jitter = round1(pings.slice(1).reduce((t, v, k) => t + Math.abs(v - pings[k]), 0) / (pings.length - 1));
+  metrics.jitter = pings.length > 1 ? round1(pings.slice(1).reduce((t, v, k) => t + Math.abs(v - pings[k]), 0) / (pings.length - 1)) : null;
   emit("latency", 0, null);
 
   /* ---------------- 2 & 3. Download, then upload ---------------- */
@@ -333,7 +352,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         await sleep(CFG.loadedEveryMs, ctl.signal).catch(() => undefined);
         if (ctl.signal.aborted) return;
         try {
-          const p = await probe(ctl.signal, false);
+          const p = await probe(ctl.signal, false, 10_000); // under load, slow replies are the point
           if (ctl.signal.aborted) return;
           loaded.push(p.ms);
           liveLoaded = round1(p.ms);
@@ -399,6 +418,6 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     throw e instanceof Error ? e : new Error(UNREACHABLE_MESSAGE);
   }
 
-  const server = colo ? coloName(colo) : await Promise.race([fetchServerName(signal), new Promise<string>((r) => setTimeout(() => r("Cloudflare edge"), 1500))]);
-  return { ...metrics, server, bytes: bytes() };
+  await Promise.race([coloLookup, new Promise((r) => setTimeout(r, 1500))]);
+  return { ...metrics, server: colo ? coloName(colo) : "Cloudflare edge", colo, bytes: bytes() };
 }

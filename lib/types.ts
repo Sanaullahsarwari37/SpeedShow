@@ -140,6 +140,8 @@ export interface SpeedResult extends SpeedMetrics {
   id: string;
   at: number; // epoch ms
   server: string;
+  /** Cloudflare data centre that served the test (IATA code). */
+  colo?: string | null;
   ip?: string;
   isp?: string;
 }
