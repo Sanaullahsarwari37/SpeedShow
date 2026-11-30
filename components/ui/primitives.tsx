@@ -7,27 +7,45 @@ import { cn } from "@/lib/utils";
 /** Pill label: ratings, IP version, "Your location"… */
 export function Chip({ tone = "neutral", icon: Icon, className, children }: { tone?: Tone; icon?: LucideIcon; className?: string; children: React.ReactNode }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.68rem] font-medium whitespace-nowrap", TONES[tone], className)}>
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-medium whitespace-nowrap", TONES[tone], className)}>
       {Icon ? <Icon className="size-3" aria-hidden="true" /> : null}
       {children}
     </span>
   );
 }
 
-/** Left-aligned section intro: eyebrow, title and an optional note on the right. */
-export function SectionIntro({ id, eyebrow, title, aside }: { id: string; eyebrow: string; title: string; aside?: React.ReactNode }) {
+/**
+ * Section intro: eyebrow, title, and either a quiet note (`aside`) or controls (`actions`) at the end.
+ * Controls drop below the title on narrow screens.
+ */
+export function SectionIntro({
+  id,
+  eyebrow,
+  title,
+  aside,
+  actions,
+  actionsClassName,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  aside?: React.ReactNode;
+  actions?: React.ReactNode;
+  actionsClassName?: string;
+}) {
   return (
-    <div data-reveal="" className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-1 sm:mb-5">
+    <div data-reveal="" className="mb-4 flex flex-col gap-3 px-1 sm:mb-5 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <p className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[0.16em] text-primary uppercase">
           <span aria-hidden="true" className="h-px w-6 bg-gradient-to-r from-cyan-400 to-violet-400" />
           {eyebrow}
         </p>
-        <h2 id={id} className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+        <h2 id={id} className="mt-1 text-xl font-semibold tracking-tight text-balance sm:text-2xl">
           {title}
         </h2>
       </div>
-      {aside ? <div className="text-xs text-muted-foreground">{aside}</div> : null}
+      {actions ? <div className={cn("flex items-center gap-2", actionsClassName)}>{actions}</div> : null}
+      {aside && !actions ? <div className="text-xs text-muted-foreground">{aside}</div> : null}
     </div>
   );
 }
@@ -43,5 +61,5 @@ export function LiveDot({ className, on = true }: { className?: string; on?: boo
 }
 
 export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <div aria-hidden="true" style={style} className={cn("skeleton relative overflow-hidden rounded-lg bg-muted", className)} />;
+  return <div aria-hidden="true" style={style} className={cn("skeleton relative overflow-hidden rounded-lg bg-foreground/[0.07]", className)} />;
 }

@@ -51,7 +51,7 @@ export function SurfaceHeader({
         </h2>
         {description ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p> : null}
       </div>
-      {actions ? <div className="-mr-2 flex shrink-0 items-center gap-1">{actions}</div> : null}
+      {actions ? <div className="-me-2 flex shrink-0 items-center gap-1">{actions}</div> : null}
     </div>
   );
 }

@@ -7,6 +7,8 @@ const VARIANTS = {
   glass: "glass-soft text-foreground hover:bg-accent",
   ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
   outline: "border border-border bg-muted text-foreground hover:bg-accent",
+  /** Solid control that sits next to a text field (same edge as the field). */
+  surface: "border border-input bg-surface text-foreground hover:bg-accent",
 } as const;
 
 const SIZES = {

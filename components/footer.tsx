@@ -20,12 +20,12 @@ export function Footer() {
         </div>
 
         <p className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+          <ShieldCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
           No accounts, no tracking. Results stay with you.
         </p>
 
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <Link href="/privacy" className="transition-colors hover:text-foreground">
+          <Link href="/privacy" className="-mx-1 rounded px-1 py-1 underline-offset-4 transition-colors hover:text-foreground hover:underline">
             Privacy
           </Link>
           <span>

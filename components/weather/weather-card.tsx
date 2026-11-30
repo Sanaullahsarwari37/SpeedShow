@@ -1,16 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { MapPin, Navigation, RefreshCw, Sparkles } from "lucide-react";
+import { CloudOff, MapPin, Navigation, RefreshCw, Search, Sparkles } from "lucide-react";
 
 import { LocalClock } from "@/components/local-time";
-import { Chip } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { Chip, SectionIntro } from "@/components/ui/primitives";
+import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Instruments } from "@/components/weather/instruments";
 import { DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
 import { SunMoon } from "@/components/weather/panels";
 import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
-import { SKY_CONTROL } from "@/components/weather/styles";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
 import { WeatherIcon } from "@/components/weather/weather-icon";
@@ -20,8 +21,11 @@ import type { GeoPlace, WeatherData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { describeWeather, precipOutlook, skyColors } from "@/lib/weather";
 
-
 export type Units = "c" | "f";
+const TEMP_OPTIONS: SegmentOption<Units>[] = [
+  { value: "c", label: "°C" },
+  { value: "f", label: "°F" },
+];
 
 interface Props {
   data: WeatherData | undefined;
@@ -58,7 +62,7 @@ function Nowcast({ quarters }: { quarters: WeatherData["nowcast"] }) {
           />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[0.68rem] text-white/70 tabular-nums">
+      <div className="mt-1 flex justify-between text-[0.7rem] text-white/80 tabular-nums">
         <span>{clock(quarters[0].time)}</span>
         <span>{clock(quarters[quarters.length - 1].time)}</span>
       </div>
@@ -118,46 +122,42 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
 
   return (
     <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-24 pt-10 sm:pt-14">
-      <div data-reveal="" className="mb-4 flex flex-col gap-3 px-1 sm:mb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[0.16em] text-primary uppercase">
-          <span aria-hidden="true" className="h-px w-6 bg-gradient-to-r from-cyan-400 to-violet-400" />
-          Weather
-          </p>
-          <h2 id="weather-title" className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
-            Forecast &amp; local time
-          </h2>
-        </div>
-        <div className="flex items-center gap-2 lg:w-[28rem]">
-          <PlaceSearch onSelect={onSelectPlace} custom={custom} near={near} className="min-w-0 flex-1" />
-          <div role="group" aria-label="Temperature unit" className="flex rounded-full border border-border bg-muted p-0.5 text-xs font-semibold">
-            {(["c", "f"] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                aria-pressed={units === u}
-                onClick={() => setUnits(u)}
-                className={cn("rounded-full px-2.5 py-1.5 transition-colors", units === u ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
-              >
-                °{u.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          <button type="button" aria-label="Refresh weather" onClick={onRetry} className={cn(SKY_CONTROL, "grid size-10 shrink-0 place-items-center rounded-full")}>
-            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
-          </button>
-        </div>
-      </div>
+      <SectionIntro
+        id="weather-title"
+        eyebrow="Weather"
+        title="Forecast & local time"
+        actionsClassName="flex-wrap justify-end lg:w-[28rem] lg:flex-nowrap"
+        actions={
+          <>
+            <PlaceSearch onSelect={onSelectPlace} custom={custom} near={near} className="min-w-[min(100%,15rem)] flex-1" />
+            {/* Unit + refresh wrap together, below the search on the narrowest screens. */}
+            <div className="flex shrink-0 items-center gap-2">
+              <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
+              <Button variant="surface" size="icon" aria-label={isFetching ? "Refreshing weather" : "Refresh weather"} onClick={onRetry} disabled={isFetching}>
+                <RefreshCw className={cn(isFetching && "animate-spin")} />
+              </Button>
+            </div>
+          </>
+        }
+      />
 
       {busy ? (
         <WeatherBodySkeleton />
       ) : isError || !data || !desc || !s || !c ? (
-        <div className="glass rounded-[var(--radius-panel)] px-6 py-16 text-center text-sm text-muted-foreground">
-          <p>{hasLocation ? "Weather isn't loading right now." : "Search a city above to see its weather and local time."}</p>
+        <div role={hasLocation ? "alert" : undefined} className="glass flex flex-col items-center rounded-[var(--radius-panel)] px-6 py-14 text-center">
+          <span className="grid size-11 place-items-center rounded-full bg-accent text-primary">
+            {hasLocation ? <CloudOff className="size-5" aria-hidden="true" /> : <Search className="size-5" aria-hidden="true" />}
+          </span>
+          <p className="mt-4 font-medium">{hasLocation ? "Weather isn't loading right now" : "Pick a place to see its weather"}</p>
+          <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">
+            {hasLocation
+              ? "The forecast service didn't respond. Your speed test isn't affected."
+              : "We couldn't detect your location. Search any city above for its forecast and local time."}
+          </p>
           {hasLocation ? (
-            <button type="button" onClick={onRetry} className={cn(SKY_CONTROL, "mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 font-medium")}>
-              <RefreshCw className="size-4" /> Try again
-            </button>
+            <Button size="sm" className="mt-5" onClick={onRetry} disabled={isFetching}>
+              <RefreshCw className={cn(isFetching && "animate-spin")} /> Try again
+            </Button>
           ) : null}
         </div>
       ) : (
@@ -168,20 +168,20 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
               className="relative isolate flex min-h-[26rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-5 lg:row-span-2"
               style={{ background: `linear-gradient(155deg, ${c1} 0%, ${c2} 55%, ${c3} 100%)` }}
             >
-              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.night} moon={s.moon.fraction} cover={c.cloudCover} intensity={desc.intensity} />
+              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.night} moon={s.moon.fraction} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-1.5 text-sm font-medium text-white/90">
                 {custom ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
-                <span className="truncate">{placeLabel}</span>
-                <Chip tone="sky" className="uppercase">
+                <span className="min-w-0 truncate" title={placeLabel}>{placeLabel}</span>
+                <Chip tone="sky" className="ms-1 uppercase">
                   {custom ? "Searched" : "Your location"}
                 </Chip>
               </p>
               <div className="relative z-10 mt-4">
-                <div className="flex items-start font-mono text-7xl font-semibold tracking-tighter tabular-nums [text-shadow:0_4px_30px_rgba(0,0,0,0.25)] sm:text-8xl">
+                <div className="flex items-start text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">
                   {t(c.temp)}
-                  <WeatherIcon code={c.code} isDay={s.isUp} className="mt-3 ml-3 size-10 text-white/90 sm:size-12" />
+                  <WeatherIcon code={c.code} isDay={s.isUp} className="ms-3 mt-2 size-10 text-white/90 sm:size-12" />
                 </div>
-                <p className="mt-1 text-lg font-semibold">{c.label ?? desc.label}</p>
+                <p className="mt-2 text-lg font-semibold">{c.label ?? desc.label}</p>
                 <p className="text-sm text-white/80">
                   Feels like {t(c.feelsLike)} · H {t(s.today?.max ?? c.temp)} · L {t(s.today?.min ?? c.temp)}
                 </p>
@@ -213,12 +213,12 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
           </div>
 
           {data.stale ? (
-            <p role="status" className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-200">
+            <p role="status" className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
               <RefreshCw className="size-3.5" aria-hidden="true" />
               The weather service is briefly unreachable, so this is the last forecast received. It refreshes automatically.
             </p>
           ) : null}
-          <p className="mt-4 px-1 text-[0.7rem] text-muted-foreground">
+          <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">
             Conditions as of {formatClock(isoMinutes(c.time))} local time · Weather &amp; air quality by{" "}
             <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
               Open-Meteo.com

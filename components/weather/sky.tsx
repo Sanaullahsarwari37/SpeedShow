@@ -25,7 +25,45 @@ const rnd = (i: number, salt: number) => {
  * of the card so the sun and moon never sit behind the temperature or the clock:
  * right of the temperature on phones, the middle band between hero and clock from `sm`.
  */
-const arc = (f: number) => cssVars({ "--f": f.toFixed(3), "--s": Math.sin(Math.PI * f).toFixed(3) });
+const arc = (f: number, height = 1) => cssVars({ "--f": f.toFixed(3), "--s": (Math.sin(Math.PI * f) * height).toFixed(3) });
+
+/** Mix two hex colours (t = 0 → a, 1 → b). */
+const mix = (a: string, b: string, t: number) => {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t)).join(",")})`;
+};
+
+/**
+ * The sun as a camera sees it: a small near-white disc, a tight bright halo and a wide,
+ * faint bloom that lights the sky around it. Low sun turns warm and its bloom spreads.
+ * `elevation` is degrees above the horizon.
+ */
+function SunDisc({ elevation, veiled }: { elevation: number; veiled: boolean }) {
+  // 0 at the horizon, 1 from ~25° up.
+  const high = Math.min(1, Math.max(0, elevation / 25));
+  const core = mix("#ffd9a3", "#fffdf5", high);
+  const halo = mix("#ff9a4d", "#fff3c4", high);
+  const bloom = mix("#ff8a3d", "#fff1c9", high);
+  return (
+    <>
+      {/* Atmospheric bloom: brightens a wide patch of sky, stronger when the sun is low. */}
+      <div
+        className="absolute -inset-[140%] rounded-full"
+        style={{ background: `radial-gradient(circle, ${bloom} 0%, transparent 60%)`, opacity: (veiled ? 0.22 : 0.3) + (1 - high) * 0.15 }}
+      />
+      <div className="absolute -inset-[30%] rounded-full" style={{ background: `radial-gradient(circle, ${halo} 0%, transparent 62%)`, opacity: veiled ? 0.5 : 0.65 }} />
+      {/* The disc itself; through cloud it is a diffuse bright patch, not a hard edge. */}
+      <div
+        className="absolute inset-[38%] rounded-full"
+        style={{
+          background: `radial-gradient(circle, #ffffff 0%, ${core} 55%, ${veiled ? "transparent" : core} 70%, transparent 74%)`,
+          boxShadow: veiled ? undefined : `0 0 24px 6px ${halo}`,
+          filter: veiled ? "blur(6px)" : undefined,
+        }}
+      />
+    </>
+  );
+}
 const ARC_POS =
   "left-[calc(60%+var(--f)*32%)] top-[calc(58%-var(--s)*22%)] sm:left-[calc(36%+var(--f)*34%)] sm:top-[calc(88%-var(--s)*50%)]";
 
@@ -103,6 +141,8 @@ interface SkyProps {
   night: number | null;
   /** Moon phase 0..1. */
   moon: number;
+  /** The sun's highest elevation today (degrees): a low winter sun stays low in the card. */
+  peak?: number;
   /** Reported cloud cover, %. */
   cover: number;
   /** Precipitation strength 0..1. */
@@ -112,7 +152,7 @@ interface SkyProps {
 const STARS = Array.from({ length: 46 }, (_, i) => ({ x: 3 + rnd(i, 1) * 94, y: 3 + rnd(i, 2) * 42, s: rnd(i, 3) > 0.82 ? 2 : 1, d: rnd(i, 4) * 4 }));
 const BOLTS = ["M30 0 L18 34 L28 34 L14 70 L40 26 L29 26 L38 0Z", "M24 0 L12 30 L22 30 L8 62 L34 22 L24 22 L32 0Z"];
 
-export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover, intensity }: SkyProps) {
+export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover, intensity, peak = 60 }: SkyProps) {
   const gid = useSvgId("k");
   const wet = kind === "rain" || kind === "drizzle";
   const overcast = kind === "cloud" || wet || kind === "storm" || kind === "snow";
@@ -120,6 +160,10 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
   // How the sun / moon / stars come through.
   const bodyOpacity = kind === "clear" ? 1 : kind === "partly" ? 0.9 : kind === "fog" ? 0.35 : overcast && kind !== "storm" && !wet ? 0.22 : 0;
   const starOpacity = kind === "clear" ? 1 : kind === "partly" ? Math.max(0.25, 1 - cover / 100) : 0;
+
+  // Where the sun really is: its height on the arc follows today's peak elevation.
+  const arcHeight = Math.min(1, Math.max(0.4, peak / 65));
+  const elevation = sun != null ? Math.max(0, peak * Math.sin(Math.PI * sun)) : 0;
 
   // Cloud field from the real cloud cover.
   const count =
@@ -157,12 +201,6 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
               <stop offset="100%" stopColor={TONE[t][1]} />
             </linearGradient>
           ))}
-          <radialGradient id={`${gid}-sun`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fffbe6" />
-            <stop offset="30%" stopColor="#fde68a" stopOpacity="0.75" />
-            <stop offset="65%" stopColor="#fbbf24" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
-          </radialGradient>
         </defs>
       </svg>
 
@@ -193,27 +231,12 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
       {/* Sun and moon on their real arc */}
       <div className="absolute inset-x-0 top-0 h-72 sm:h-80">
         {sun != null && bodyOpacity > 0 ? (
-          <div className={`absolute size-36 -translate-x-1/2 -translate-y-1/2 sm:size-52 ${ARC_POS}`} style={{ ...arc(sun), opacity: bodyOpacity }}>
-            <svg viewBox="0 0 200 200" className="size-full">
-              <circle cx="100" cy="100" r="96" fill={`url(#${gid}-sun)`} />
-              {kind === "clear" || kind === "partly" ? (
-                <>
-                  <g className="sun-rays" stroke="#fef08a" strokeOpacity="0.4" strokeWidth="2" strokeLinecap="round">
-                    {Array.from({ length: 12 }, (_, i) => {
-                      const a = (i * Math.PI) / 6;
-                      const o = i % 2 === 0 ? 70 : 62;
-                      return <line key={i} x1={100 + Math.cos(a) * 46} y1={100 + Math.sin(a) * 46} x2={100 + Math.cos(a) * o} y2={100 + Math.sin(a) * o} />;
-                    })}
-                  </g>
-                  <circle cx="100" cy="100" r="28" fill="#fffbe6" />
-                  <circle cx="100" cy="100" r="22" fill="#fde68a" opacity="0.85" />
-                </>
-              ) : null}
-            </svg>
+          <div className={`absolute size-36 -translate-x-1/2 -translate-y-1/2 sm:size-52 ${ARC_POS}`} style={{ ...arc(sun, arcHeight), opacity: bodyOpacity }}>
+            <SunDisc elevation={elevation} veiled={kind !== "clear" && kind !== "partly"} />
           </div>
         ) : null}
         {night != null && bodyOpacity > 0 ? (
-          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-20 ${ARC_POS}`} style={{ ...arc(night), opacity: bodyOpacity }}>
+          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-20 ${ARC_POS}`} style={{ ...arc(night, arcHeight * 0.85), opacity: bodyOpacity }}>
             <div className="absolute -inset-6 rounded-full bg-indigo-200/15 blur-2xl" />
             <MoonGlyph fraction={moon} className="relative size-full drop-shadow-[0_0_24px_rgba(199,210,254,0.55)]" />
           </div>

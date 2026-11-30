@@ -11,9 +11,14 @@ export function useLocalTime(tz: string | null | undefined) {
   const zone = safeZone(tz);
   const date = new Date(now);
   const offset = zoneOffset(date, zone);
+  const time = formatZoned(date, zone, { hour: "numeric", minute: "2-digit" });
+  // "2:51 PM" → clock "2:51" + period "PM", so the period can sit smaller after the seconds.
+  const m = time.match(/^(.*\d)\s*([^\d\s:].*)$/);
   return {
     date,
-    time: formatZoned(date, zone, { hour: "numeric", minute: "2-digit" }),
+    time,
+    clock: m ? m[1] : time,
+    period: m ? m[2] : "",
     seconds: String(zonedParts(date, zone).second).padStart(2, "0"),
     day: formatZoned(date, zone, { weekday: "long", day: "numeric", month: "long" }),
     offset: offsetLabel(offset),
@@ -27,11 +32,12 @@ export function LocalClock({ tz, className }: { tz: string; className?: string }
   return (
     <div className={className}>
       <p className="text-[0.7rem] font-semibold tracking-wide text-white/70 uppercase">Local time</p>
-      <p className="font-mono text-4xl font-semibold tracking-tight tabular-nums sm:text-[2.6rem]">
+      <p className="text-4xl font-medium tracking-tight tabular-nums sm:text-[2.6rem]">
         {t ? (
           <time dateTime={t.date.toISOString()}>
-            {t.time}
-            <span className="ml-1 text-lg text-white/60">{t.seconds}</span>
+            {t.clock}
+            <span className="text-2xl font-normal text-white/60">:{t.seconds}</span>
+            {t.period ? <span className="ms-1.5 text-lg font-normal text-white/80">{t.period}</span> : null}
           </time>
         ) : (
           <span className="text-white/50">--:--</span>

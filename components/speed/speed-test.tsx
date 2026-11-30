@@ -58,7 +58,7 @@ const ORDER: Phase[] = [...PHASE_ORDER, "done"];
 function Steps({ phase }: { phase: Phase }) {
   const at = ORDER.indexOf(phase);
   return (
-    <ol className="relative mx-auto flex max-w-[17rem] items-center gap-1.5" aria-label="Test progress">
+    <ol className="relative mx-auto flex max-w-[18rem] items-center gap-1.5" aria-label="Test progress">
       {STEPS.map(({ phase: id, metric: m }, i) => {
         const active = at === i;
         const done = at > i;
@@ -67,13 +67,14 @@ function Steps({ phase }: { phase: Phase }) {
           <li
             key={id}
             aria-current={active ? "step" : undefined}
+            aria-label={`${m.label}: ${done ? "done" : active ? "in progress" : "waiting"}`}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-1.5 text-[0.65rem] font-medium transition-colors duration-300",
+              "flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-1.5 text-[0.7rem] font-medium transition-colors duration-300",
               active
                 ? "border-foreground/25 bg-foreground/[0.07] text-foreground shadow-sm"
                 : done
-                  ? "border-foreground/12 bg-foreground/[0.04] text-foreground/80"
-                  : "border-foreground/[0.08] text-foreground/45",
+                  ? "border-border bg-foreground/[0.04] text-foreground"
+                  : "border-border text-muted-foreground",
             )}
           >
             <Icon className={cn("size-3", (active || done) && m.text, active && "animate-pulse")} aria-hidden="true" />
@@ -156,7 +157,7 @@ export function SpeedTest() {
     } catch {
       return; // dismissed
     }
-    if (await copyText(`${text} — ${url}`)) flashShared();
+    flashShared((await copyText(`${text} — ${url}`)) ? "done" : "failed");
   };
 
   const status = {
@@ -171,7 +172,7 @@ export function SpeedTest() {
   return (
     <div className="space-y-4 sm:space-y-5">
       {network.data?.vpn.detected ? (
-        <p role="status" className="rise-in mx-auto flex w-fit items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1 text-xs text-amber-700 dark:text-amber-200/90">
+        <p role="status" className="rise-in mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
           VPN detected: results measure the VPN server, not your own line.
         </p>
@@ -201,18 +202,21 @@ export function SpeedTest() {
                 {phase === "idle" ? "Start test" : "Test again"}
               </Button>
             )}
-            <p className="min-h-4 text-center text-xs text-muted-foreground" aria-live="polite">
-              {status}
-            </p>
+            <p className="min-h-4 text-center text-xs text-muted-foreground">{status}</p>
             {phase === "error" ? (
-              <p role="alert" className="flex max-w-md items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+              <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
                 <X className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                {state.error}
-              </p>
+                <p>{state.error}</p>
+              </div>
             ) : null}
           </div>
+          {/* Screen readers hear each stage once and the final result, not every live figure. */}
           <p className="sr-only" aria-live="polite">
-            {phase === "done" && result ? `Test complete. Download ${speedLabel(result.download)}, upload ${speedLabel(result.upload)}, ping ${formatMs(result.latency)} milliseconds.` : ""}
+            {phase === "done" && result
+              ? `Test complete. Download ${speedLabel(result.download)}, upload ${speedLabel(result.upload)}, ping ${formatMs(result.latency)} milliseconds.`
+              : running
+                ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Measuring ping.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
+                : ""}
           </p>
         </Surface>
 
@@ -236,11 +240,12 @@ export function SpeedTest() {
                 <p className="min-w-0 text-sm text-pretty text-muted-foreground">{rating.blurb}</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="hidden text-xs text-muted-foreground md:inline">
+                <span className="hidden text-xs text-muted-foreground tabular-nums md:inline">
                   via {result.server} · {formatBytes(state.bytes)} used
                 </span>
-                <Button size="sm" onClick={share}>
-                  {shared ? <Check /> : <Share2 />} {shared ? "Copied" : "Share result"}
+                <Button size="sm" onClick={share} aria-live="polite">
+                  {shared === "done" ? <Check /> : shared === "failed" ? <X /> : <Share2 />}
+                  {shared === "done" ? "Copied to clipboard" : shared === "failed" ? "Couldn't copy" : "Share result"}
                 </Button>
               </div>
             </div>

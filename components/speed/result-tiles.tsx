@@ -5,6 +5,7 @@ import * as React from "react";
 import { Gauge, Timer } from "lucide-react";
 
 import { Chip, LiveDot } from "@/components/ui/primitives";
+import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import type { TestState } from "@/hooks/use-speed-test";
 import { useEased } from "@/hooks/use-live";
@@ -22,12 +23,12 @@ function Big({ metric, value, unit, note, active }: { metric: MetricKey; value: 
       <dt className={LABEL}>
         <m.icon className={cn("size-3.5", m.text)} aria-hidden="true" />
         {m.label}
-        {active ? <LiveDot className={cn("ml-0.5", m.text)} /> : null}
+        {active ? <LiveDot className={cn("ms-0.5", m.text)} /> : null}
       </dt>
       <dd className="mt-2 flex items-baseline gap-1.5">
         <span
           className={cn("font-mono text-4xl font-semibold tracking-tight tabular-nums sm:text-[2.75rem]", value !== "—" ? "value-gradient" : "text-muted-foreground")}
-          style={cssVars({ "--from": m.from, "--to": m.to })}
+          style={cssVars({ "--from": m.ink.from, "--to": m.ink.to })}
         >
           {value}
         </span>
@@ -38,28 +39,14 @@ function Big({ metric, value, unit, note, active }: { metric: MetricKey; value: 
   );
 }
 
+const RATE_OPTIONS: SegmentOption<RateUnit>[] = [
+  { value: "bits", label: "Mbps" },
+  { value: "bytes", label: "MB/s" },
+];
+
 /** Mbps ⇄ MB/s switch for the speed figures (remembered in this browser). */
 function UnitSwitch({ unit, onChange }: { unit: RateUnit; onChange: (u: RateUnit) => void }) {
-  return (
-    <div role="group" aria-label="Speed unit" className="mr-1 flex rounded-full border border-border bg-black/5 p-0.5 text-[0.68rem] font-semibold dark:bg-black/30">
-      {(
-        [
-          ["bits", "Mbps"],
-          ["bytes", "MB/s"],
-        ] as const
-      ).map(([u, label]) => (
-        <button
-          key={u}
-          type="button"
-          aria-pressed={unit === u}
-          onClick={() => onChange(u)}
-          className={cn("rounded-full px-2.5 py-1 transition-colors", unit === u ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
+  return <SegmentedControl label="Speed unit" options={RATE_OPTIONS} value={unit} onChange={onChange} className="me-1" />;
 }
 
 /** Download + upload, data used. Eases its own live value, so only this tile re-renders per frame. */
@@ -99,7 +86,7 @@ function Small({ metric, value, note, active }: { metric: MetricKey; value: stri
       <dt className={LABEL}>
         <m.icon className={cn("size-3.5", m.text)} aria-hidden="true" />
         {"short" in m ? m.short : m.label}
-        {active ? <LiveDot className={cn("ml-0.5", m.text)} /> : null}
+        {active ? <LiveDot className={cn("ms-0.5", m.text)} /> : null}
       </dt>
       <dd className="mt-1.5 flex items-baseline gap-1">
         <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
@@ -122,11 +109,11 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
         title="Responsiveness"
         actions={
           grade ? (
-            <Chip tone={grade.tone} className="mr-2 font-mono">
+            <Chip tone={grade.tone} className="me-2 font-mono">
               Bufferbloat {grade.grade}
             </Chip>
           ) : (
-            <span className="pr-2 text-xs text-muted-foreground/70">Grade after the test</span>
+            <span className="pe-2 text-xs text-muted-foreground">Graded after the test</span>
           )
         }
       />

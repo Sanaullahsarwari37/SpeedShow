@@ -55,26 +55,33 @@ export default function PrivacyPage() {
       />
       <Header />
       <main id="main" className="mx-auto w-full max-w-3xl px-4 pt-12 sm:px-6 sm:pt-16">
-        <div className="glass rounded-[var(--radius-panel)] p-6 sm:p-10">
-        <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-          <Link href="/" className="hover:text-foreground">
-            Speed test
-          </Link>{" "}
-          / Privacy
-        </nav>
+        <article className="glass rounded-[var(--radius-panel)] p-6 sm:p-10">
+          <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+            <ol className="flex items-center gap-1.5">
+              <li>
+                <Link href="/" className="underline-offset-4 hover:text-foreground hover:underline">
+                  Speed test
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="text-foreground">
+                Privacy
+              </li>
+            </ol>
+          </nav>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
           <span className="text-gradient">Privacy</span>
         </h1>
-        <p className="mt-3 text-muted-foreground">{description}</p>
+        <p className="mt-3 max-w-prose text-pretty text-muted-foreground">{description}</p>
         <div className="mt-10 space-y-8">
           {SECTIONS.map((s) => (
             <section key={s.h}>
               <h2 className="text-lg font-semibold">{s.h}</h2>
-              <p className="mt-2 leading-relaxed text-muted-foreground">{s.p}</p>
+              <p className="mt-2 max-w-prose leading-relaxed text-pretty text-muted-foreground">{s.p}</p>
             </section>
           ))}
         </div>
-        </div>
+        </article>
       </main>
       <Footer />
     </>

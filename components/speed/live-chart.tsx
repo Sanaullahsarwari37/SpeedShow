@@ -33,7 +33,7 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
     return dir === "upload" && firstUp > 0 ? [pts[firstUp - 1], ...own] : own;
   };
   const tip = pts[pts.length - 1];
-  const tipColor = METRICS[series[series.length - 1]?.phase ?? "download"].from;
+  const tipColor = METRICS[series[series.length - 1]?.phase ?? "download"].ink.from;
   const scale = formatSpeed(max);
 
   return (
@@ -42,33 +42,32 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
         icon={Activity}
         title={
           <span className="flex items-center gap-2">
-            Live throughput <LiveDot on={live} className={live ? "text-cyan-400" : "text-muted-foreground/50"} />
+            Live throughput <LiveDot on={live} className={live ? METRICS.download.text : "text-muted-foreground"} />
           </span>
         }
         actions={
-          <span className="flex items-center gap-3 pr-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-3 pe-2 text-xs text-muted-foreground">
             {DIRS.map((d) => (
               <span key={d} className="flex items-center gap-1.5">
-                <i className={`size-1.5 rounded-full ${METRICS[d].dot}`} /> {METRICS[d].label}
+                <i aria-hidden="true" className={`size-2 rounded-full ${METRICS[d].dot}`} /> {METRICS[d].label}
               </span>
             ))}
           </span>
         }
       />
       <div className="flex flex-1 flex-col justify-center p-4 sm:px-5">
-
       <div className="relative overflow-hidden rounded-[var(--radius-tile)] border border-border bg-gradient-to-b from-foreground/[0.04] to-transparent">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-36 w-full sm:h-40" role="img" aria-label="Real-time download and upload throughput">
           <defs>
             {DIRS.map((d) => (
               <React.Fragment key={d}>
                 <linearGradient id={`${id}f${d}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={METRICS[d].from} stopOpacity="0.42" />
-                  <stop offset="100%" stopColor={METRICS[d].from} stopOpacity="0" />
+                  <stop offset="0%" style={{ stopColor: METRICS[d].ink.from }} stopOpacity="0.32" />
+                  <stop offset="100%" style={{ stopColor: METRICS[d].ink.from }} stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id={`${id}s${d}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor={METRICS[d].from} />
-                  <stop offset="100%" stopColor={METRICS[d].to} />
+                  <stop offset="0%" style={{ stopColor: METRICS[d].ink.from }} />
+                  <stop offset="100%" style={{ stopColor: METRICS[d].ink.to }} />
                 </linearGradient>
               </React.Fragment>
             ))}
@@ -95,7 +94,8 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
             style={{ left: `${(tip[0] / W) * 100}%`, top: `${(tip[1] / H) * 100}%`, borderColor: tipColor, color: tipColor }}
           />
         ) : null}
-        <span className="pointer-events-none absolute top-2 right-3 text-[0.65rem] text-muted-foreground tabular-nums">
+        <span className="pointer-events-none absolute top-2 right-3 text-[0.7rem] text-muted-foreground tabular-nums">
+          <span className="sr-only">Scale maximum: </span>
           {scale.value} {scale.unit}
         </span>
         {!series.length ? <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">The speed curve appears here during the test</span> : null}

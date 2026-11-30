@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Loader2, LocateFixed, Search, X } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { useGeocode, type LatLon } from "@/hooks/use-queries";
 import type { GeoPlace } from "@/lib/types";
 import { cn, flagEmoji, joinParts } from "@/lib/utils";
@@ -47,14 +48,18 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
       e.preventDefault();
       pick(results[active]);
     } else if (e.key === "Escape") {
-      setOpen(false);
+      // First Escape closes the list (and stops the browser clearing the search field), a second one clears it.
+      if (showList) {
+        e.preventDefault();
+        setOpen(false);
+      } else setQ("");
     }
   };
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
           type="search"
           role="combobox"
@@ -78,20 +83,20 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           onKeyDown={onKeyDown}
           className={cn(
             SKY_CONTROL,
-            "h-10 w-full appearance-none rounded-full pr-9 pl-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
+            "h-10 w-full appearance-none rounded-full ps-10 pe-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
           )}
         />
         {isFetching ? (
-          <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />
+          <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />
         ) : q ? (
           <button
             type="button"
             aria-label="Clear search"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQ("")}
-            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+            className="absolute end-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         ) : null}
 
@@ -100,7 +105,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
             id={listId}
             role="listbox"
             aria-label="Matching places"
-            className="absolute inset-x-0 top-12 z-30 max-h-[22rem] overflow-auto rounded-2xl border border-border bg-surface p-1.5 text-foreground shadow-2xl"
+            className="absolute inset-x-0 top-12 z-30 max-h-[min(22rem,60dvh)] overflow-auto overscroll-contain rounded-[var(--radius-tile)] border border-border bg-surface p-1.5 text-foreground shadow-[var(--popover-shadow)]"
           >
             {results.map((r, i) => (
               <li
@@ -111,14 +116,14 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(r)}
                 onMouseEnter={() => setActive(i)}
-                className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm", i === active && "bg-accent")}
+                className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-[calc(var(--radius-tile)-0.375rem)] px-3 py-2 text-sm", i === active && "bg-accent")}
               >
                 <span aria-hidden="true">{flagEmoji(r.countryCode)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{joinParts([r.admin1, r.country]) || " "}</span>
                 </span>
-                {r.kind ? <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground">{r.kind}</span> : null}
+                {r.kind ? <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground">{r.kind}</span> : null}
               </li>
             ))}
             {!isFetching && results.length === 0 ? (
@@ -128,17 +133,14 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
             ) : null}
           </ul>
         ) : null}
+        <p className="sr-only" aria-live="polite">
+          {showList && !isFetching ? (results.length ? `${results.length} ${results.length === 1 ? "place" : "places"} found. Use the arrow keys to choose.` : isError ? "Search isn't responding." : "No places found.") : ""}
+        </p>
       </div>
       {custom ? (
-        <button
-          type="button"
-          onClick={() => pick(null)}
-          aria-label="Back to my location"
-          title="Back to my location"
-          className={cn(SKY_CONTROL, "grid size-10 shrink-0 place-items-center rounded-full")}
-        >
-          <LocateFixed className="size-4" />
-        </button>
+        <Button variant="surface" size="icon" onClick={() => pick(null)} aria-label="Back to my location" title="Back to my location">
+          <LocateFixed aria-hidden="true" />
+        </Button>
       ) : null}
     </div>
   );

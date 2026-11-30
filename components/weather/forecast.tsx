@@ -3,6 +3,7 @@
 import * as React from "react";
 import { CalendarDays, Clock3, Droplet, Thermometer, Umbrella, Wind } from "lucide-react";
 
+import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import { WeatherIcon } from "@/components/weather/weather-icon";
 import { useSvgId } from "@/hooks/use-ui";
@@ -26,10 +27,10 @@ export interface UnitFormat {
 /* ------------------------------------------------------------------ */
 
 type Tab = "temp" | "precip" | "wind";
-const TABS: { id: Tab; label: string; icon: typeof Thermometer }[] = [
-  { id: "temp", label: "Temperature", icon: Thermometer },
-  { id: "precip", label: "Precipitation", icon: Umbrella },
-  { id: "wind", label: "Wind", icon: Wind },
+const TABS: SegmentOption<Tab>[] = [
+  { value: "temp", label: "Temperature", icon: Thermometer, hideLabel: "mobile" },
+  { value: "precip", label: "Precipitation", icon: Umbrella, hideLabel: "mobile" },
+  { value: "wind", label: "Wind", icon: Wind, hideLabel: "mobile" },
 ];
 
 const COL = 58; // px per hour
@@ -47,15 +48,15 @@ function TempChart({ hours, t, id }: { hours: WeatherHour[]; t: UnitFormat["t"];
     <>
       <defs>
         <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fbbf24" stopOpacity="0.45" />
-          <stop offset="1" stopColor="#fbbf24" stopOpacity="0" />
+          <stop offset="0" stopColor="#f59e0b" stopOpacity="0.32" />
+          <stop offset="1" stopColor="#f59e0b" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={areaPath(pts, CH)} fill={`url(#${id}t)`} className="chart-in" />
-      <path d={smoothPath(pts)} pathLength={1} fill="none" stroke="#fcd34d" strokeWidth="2.5" strokeLinecap="round" className="draw" />
+      <path d={smoothPath(pts)} pathLength={1} fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" className="draw" />
       {pts.map(([x, y], i) => (
         <g key={hours[i].time}>
-          <circle cx={x} cy={y} r="3" fill="#fde68a" />
+          <circle cx={x} cy={y} r="3" fill="#f59e0b" />
           <text x={x} y={y - 9} textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor">
             {t(hours[i].temp)}
           </text>
@@ -81,12 +82,19 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
               width="22"
               height={height}
               rx="5"
-              fill="#60a5fa"
-              fillOpacity={0.35 + (h.precipProb / 100) * 0.6}
+              fill="#3b82f6"
+              fillOpacity={0.3 + (h.precipProb / 100) * 0.65}
               className="grow-y"
               style={cssVars({ "--d": `${i * 18}ms` })}
             />
-            <text x={x} y={TOP - 8} textAnchor="middle" fontSize="11.5" fontWeight="600" fill={h.precipProb >= 30 ? "#bfdbfe" : "#fff"} fillOpacity={h.precipProb >= 30 ? 1 : 0.7}>
+            <text
+              x={x}
+              y={TOP - 8}
+              textAnchor="middle"
+              fontSize="11.5"
+              fontWeight="600"
+              className={h.precipProb >= 30 ? "fill-sky-700 dark:fill-sky-200" : "fill-current opacity-70"}
+            >
               {Math.round(h.precipProb)}%
             </text>
           </g>
@@ -111,7 +119,7 @@ function WindChart({ hours, windValue }: { hours: WeatherHour[]; windValue: Unit
             </text>
             {/* Arrow points where the wind blows to (meteorological direction + 180°). */}
             <g transform={`translate(${x} ${(TOP + BASE) / 2}) rotate(${h.windDir + 180}) scale(${k})`}>
-              <path d="M0 -14 L8 4 L0 -1 L-8 4 Z" fill="#a5f3fc" fillOpacity={0.55 + (h.windKmh / max) * 0.45} />
+              <path d="M0 -14 L8 4 L0 -1 L-8 4 Z" className="fill-cyan-600 dark:fill-cyan-200" fillOpacity={0.55 + (h.windKmh / max) * 0.45} />
             </g>
           </g>
         );
@@ -129,7 +137,8 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
 
   // A new day starts at its first hour.
   React.useEffect(() => {
-    scroller.current?.scrollTo({ left: 0, behavior: "smooth" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.current?.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
   }, [hours]);
 
   if (hours.length < 2) return null;
@@ -142,26 +151,16 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
         title={title}
         description={legend}
         actions={
-        <div role="tablist" aria-label="Hourly forecast view" className="mr-1 flex rounded-full border border-border bg-muted p-0.5">
-          {TABS.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              id={`${tabsId}-${x.id}`}
-              aria-selected={tab === x.id}
-              aria-controls={`${tabsId}-panel`}
-              onClick={() => setTab(x.id)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                tab === x.id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <x.icon className="size-3.5" aria-hidden="true" />
-              <span className="max-sm:sr-only">{x.label}</span>
-            </button>
-          ))}
-        </div>
+          <SegmentedControl
+            kind="tabs"
+            label="Hourly forecast view"
+            options={TABS}
+            value={tab}
+            onChange={setTab}
+            idFor={(v) => `${tabsId}-${v}`}
+            panelId={`${tabsId}-panel`}
+            className="me-1"
+          />
         }
       />
 
@@ -171,7 +170,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
         role="tabpanel"
         aria-labelledby={`${tabsId}-${tab}`}
         tabIndex={0}
-        className="no-scrollbar snap-x snap-proximity overflow-x-auto overscroll-x-contain scroll-smooth px-4 pt-6 pb-3 scroll-px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
+        className="no-scrollbar snap-x snap-proximity overflow-x-auto overscroll-x-contain px-4 motion-safe:scroll-smooth pt-6 pb-3 scroll-px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
       >
         <div style={{ width }} className="relative">
           {isToday ? <div aria-hidden="true" className="absolute inset-y-0 left-0 rounded-xl bg-foreground/[0.06]" style={{ width: COL }} /> : null}
@@ -182,7 +181,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
             viewBox={`0 0 ${width} ${CH}`}
             className="chart-in relative block overflow-visible"
             role="img"
-            aria-label={`${title}: hourly ${TABS.find((x) => x.id === tab)?.label.toLowerCase()}`}
+            aria-label={`${title}: hourly ${TABS.find((x) => x.value === tab)?.label.toLowerCase()}`}
           >
             {tab === "temp" ? <TempChart hours={hours} t={units.t} id={id} /> : tab === "precip" ? <PrecipChart hours={hours} /> : <WindChart hours={hours} windValue={units.windValue} />}
           </svg>
@@ -194,7 +193,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
                 {tab !== "precip" ? (
-                  <span className={cn("flex h-3.5 items-center gap-0.5 text-[0.62rem] tabular-nums", h.precipProb >= 20 ? "text-sky-600 dark:text-sky-300" : "text-transparent")}>
+                  <span className={cn("flex h-3.5 items-center gap-0.5 text-[0.68rem] tabular-nums", h.precipProb >= 20 ? "text-sky-600 dark:text-sky-300" : "text-transparent")}>
                     <Droplet className="size-2.5" aria-hidden="true" />
                     {Math.round(h.precipProb)}%
                   </span>
@@ -239,7 +238,7 @@ export function DailyForecast({
 
   return (
     <Surface as="div" className="h-full">
-      <SurfaceHeader icon={CalendarDays} title={`${days.length}-day forecast`} description="Tap a day for its hourly chart" />
+      <SurfaceHeader icon={CalendarDays} title={`${days.length}-day forecast`} description="Select a day to see it hour by hour" />
       <ul className="space-y-0.5 p-2 sm:p-3">
         {days.map((d, i) => (
           <li key={d.date}>
@@ -249,7 +248,7 @@ export function DailyForecast({
               aria-label={`${dayName(d.date, i)}${d.label ? `, ${d.label}` : ""}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of rain${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
               onClick={() => onSelect(i)}
               className={cn(
-                "grid w-full grid-cols-[3rem_1.5rem_2.75rem_2.1rem_1fr_2.1rem] items-center gap-2 rounded-xl px-2 py-2 text-left text-sm transition-colors sm:gap-2.5",
+                "grid w-full grid-cols-[3rem_1.5rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
                 selected === i ? "bg-foreground/[0.06] ring-1 ring-border" : "hover:bg-foreground/[0.03]",
               )}
             >
@@ -259,7 +258,7 @@ export function DailyForecast({
                 <Droplet className="size-3" aria-hidden="true" />
                 {Math.round(d.precipProb)}%
               </span>
-              <span className="text-right text-muted-foreground tabular-nums">{units.t(d.min)}</span>
+              <span className="text-end text-muted-foreground tabular-nums">{units.t(d.min)}</span>
               <span className="relative h-1.5 rounded-full bg-foreground/[0.08]" aria-hidden="true">
                 <span
                   className="grow-x absolute inset-y-0 rounded-full"

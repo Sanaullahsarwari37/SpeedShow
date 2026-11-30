@@ -22,8 +22,32 @@ export function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-/** Join the truthy parts of a place name: "Kabul, Kabul Province, Afghanistan". */
-export const joinParts = (parts: (string | null | undefined)[], sep = ", ") => parts.filter(Boolean).join(sep);
+/** "Kabul Province" and "Kabul" name the same thing in a place label. */
+const placeKey = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\s+(province|district|region|state|county|governorate|oblast|prefecture|municipality|city)$/, "")
+    .trim();
+
+/**
+ * Join the parts of a place name, dropping repeats the way map apps do:
+ * ["Kabul", "Kabul, Kabul Province", "Afghanistan"] → "Kabul, Afghanistan".
+ * Parts that are already comma-joined are split first, so saved labels are cleaned too.
+ */
+export const joinParts = (parts: (string | null | undefined)[], sep = ", ") => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    for (const piece of (part ?? "").split(",")) {
+      const p = piece.trim();
+      const k = placeKey(p);
+      if (!p || seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+  }
+  return out.join(sep);
+};
 
 /** Copy text to the clipboard; resolves false when the browser refuses. */
 export async function copyText(text: string): Promise<boolean> {

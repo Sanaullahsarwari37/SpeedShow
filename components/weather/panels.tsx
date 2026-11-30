@@ -106,7 +106,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div className="min-w-0 bg-[var(--surface)] px-4 py-3.5 sm:px-5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{value}</dd>
-      {note ? <dd className="truncate text-xs text-muted-foreground">{note}</dd> : null}
+      {note ? <dd className="truncate text-xs text-muted-foreground" title={note}>{note}</dd> : null}
     </div>
   );
 }
@@ -119,7 +119,7 @@ export function SunMoon({ s }: { s: SunState }) {
 
   return (
     <Surface as="div" className="h-full">
-      <SurfaceHeader icon={SunIcon} title="Sun & moon" actions={<span className="pr-2 text-xs text-muted-foreground tabular-nums">{s.next}</span>} />
+      <SurfaceHeader icon={SunIcon} title="Sun & moon" actions={<span className="pe-2 text-xs text-muted-foreground tabular-nums">{s.next}</span>} />
 
       {s.polar ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">{s.isUp ? "Polar day: the sun stays up all day." : "Polar night: the sun stays down all day."}</p>
@@ -158,7 +158,7 @@ export function SunMoon({ s }: { s: SunState }) {
           <p className="font-medium">{s.moon.name}</p>
           <p className="text-xs text-muted-foreground">{Math.round(s.moon.illumination * 100)}% illuminated</p>
         </div>
-        <dl className="shrink-0 text-right text-xs text-muted-foreground">
+        <dl className="shrink-0 text-end text-xs text-muted-foreground">
           <div>
             <dt className="inline">Full moon </dt>
             <dd className="inline font-medium text-foreground">{s.when(s.moon.nextFull)}</dd>
