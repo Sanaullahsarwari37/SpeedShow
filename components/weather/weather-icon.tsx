@@ -105,18 +105,3 @@ export const WeatherIcon = React.memo(function WeatherIcon({ code, isDay = true,
 export function SunHorizonIcon({ dir, className }: { dir: "up" | "down"; className?: string }) {
   return <MeteoIcon name={dir === "up" ? "sunrise" : "sunset"} animated className={className} />;
 }
-
-/** Shared SVG gradient for the sun drawn in the sun-path chart. */
-export function WeatherIconDefs() {
-  return (
-    <svg width="0" height="0" className="absolute" aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id="wi-sun" cx="0.42" cy="0.38" r="0.62">
-          <stop offset="0" stopColor="#fffbea" />
-          <stop offset="0.45" stopColor="#fbbf24" />
-          <stop offset="1" stopColor="#f59e0b" />
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-}

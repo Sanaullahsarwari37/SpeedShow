@@ -105,7 +105,7 @@ const CRATERS: [number, number, number][] = [
  * The Moon at its real phase: textured face, limb darkening, a soft terminator and faint
  * earthshine on the dark side. `fraction` is the phase 0..1 (0 new, 0.5 full); waxing is lit on the right.
  */
-export function MoonGlyph({ fraction, className }: { fraction: number; className?: string }) {
+export function MoonGlyph({ fraction, className, ...svg }: { fraction: number; className?: string } & Pick<React.SVGProps<SVGSVGElement>, "x" | "y" | "width" | "height">) {
   const id = useSvgId("mn");
   const r = 10;
   const k = Math.cos(2 * Math.PI * fraction);
@@ -130,7 +130,7 @@ export function MoonGlyph({ fraction, className }: { fraction: number; className
     </>
   );
   return (
-    <svg viewBox="-12 -12 24 24" className={className} aria-hidden="true">
+    <svg viewBox="-12 -12 24 24" className={className} aria-hidden="true" {...svg}>
       <defs>
         <radialGradient id={`${id}h`} cx="0.42" cy="0.4" r="0.7">
           <stop offset="0" stopColor="#fdfbf4" />

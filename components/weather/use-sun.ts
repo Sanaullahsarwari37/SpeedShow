@@ -3,10 +3,13 @@
 import * as React from "react";
 
 import { useNow } from "@/hooks/use-now";
-import { moonPhase, SUN_ELEVATION, sunDay } from "@/lib/astro";
+import { moonAltitude, moonPhase, SUN_ELEVATION, sunDay } from "@/lib/astro";
 import { formatClock, formatMinutes, formatZoned, isoMinutes, zonedMinutes, zonedParts } from "@/lib/format";
 import type { WeatherData, WeatherDay } from "@/lib/types";
 import { dayPart } from "@/lib/weather";
+
+/** Moon centre (topocentric) at moonrise: its upper limb touches the horizon, lifted by refraction. */
+const MOON_HORIZON = -0.833;
 
 const dateKey = (p: { year: number; month: number; day: number }) => `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 
@@ -54,13 +57,46 @@ export function useSunState(data: WeatherData | undefined) {
         next = `Sunrise in ${formatMinutes(minutes < rise ? rise - minutes : 1440 - minutes + (nextRise ?? rise))}`;
       }
     }
-    const moon = moonPhase(now ?? Date.parse(data.updatedAt));
-    // Where the moon is: it crosses the meridian about phase × 24 h after the sun does
-    // (new moon with the sun, full moon at midnight) and is up for ~12 h 25 min around that.
-    const MOON_HALF = 372;
-    const transit = ((rise != null && set != null ? (rise + set) / 2 : 720) + moon.fraction * 1440) % 1440;
-    const sinceRise = (((minutes - (transit - MOON_HALF)) % 1440) + 1440) % 1440;
-    const moonSky = moon.illumination > 0.04 && sinceRise <= 2 * MOON_HALF ? sinceRise / (2 * MOON_HALF) : null;
+    const at = now ?? Date.parse(data.updatedAt);
+    const moon = moonPhase(at);
+    // The moon from its real position: rise / set are horizon crossings of its computed altitude.
+    const { latitude: lat, longitude: lon } = data;
+    const midnight = at - minutes * 60_000;
+    const moonUp = (t: number) => moonAltitude(t, lat, lon) > MOON_HORIZON;
+    /** First horizon crossing from `from` stepping by `step` ms (sign gives direction), refined to the minute. */
+    const crossing = (from: number, step: number, limit: number) => {
+      const start = moonUp(from);
+      for (let t = from + step; Math.abs(t - from) <= limit; t += step) {
+        if (moonUp(t) !== start) {
+          let [a, b] = [t - step, t];
+          while (Math.abs(b - a) > 60_000) {
+            const mid = (a + b) / 2;
+            if (moonUp(mid) === start) a = mid;
+            else b = mid;
+          }
+          return b;
+        }
+      }
+      return null;
+    };
+    const STEP = 10 * 60_000;
+    const DAY = 1440 * 60_000;
+    // Today's moonrise / moonset (local day), if they happen.
+    const dayEvent = (rising: boolean) => {
+      for (let t = midnight; t < midnight + DAY; t += STEP) {
+        if (!moonUp(t) === rising && moonUp(t + STEP) === rising) {
+          const c = crossing(t, STEP, STEP);
+          return c != null ? Math.round((c - midnight) / 60_000) : null;
+        }
+      }
+      return null;
+    };
+    let moonSky: number | null = null;
+    if (moon.illumination > 0.04 && moonUp(at)) {
+      const since = crossing(at, -STEP, DAY);
+      const until = crossing(at, STEP, DAY);
+      moonSky = since != null && until != null ? (at - since) / (until - since) : 0.5;
+    }
     const tomorrow: WeatherDay | undefined = data.daily[idx + 1];
     const tRise = isoMinutes(tomorrow?.sunrise);
     const tSet = isoMinutes(tomorrow?.sunset);
@@ -80,9 +116,13 @@ export function useSunState(data: WeatherData | undefined) {
       minutes,
       /** 0..1 progress of the moon across the sky (moonrise → moonset), null while it is down. */
       moonSky,
-      /** Approximate moonrise / moonset today (local minutes; ±30 min from the phase model). */
-      moonRise: (((transit - MOON_HALF) % 1440) + 1440) % 1440,
-      moonSet: (transit + MOON_HALF) % 1440,
+      /** Moonrise / moonset today (local minutes), null on a day without one. */
+      moonRise: dayEvent(true),
+      moonSet: dayEvent(false),
+      /** The place, and its local midnight (UTC ms), for plotting the sun and moon through the day. */
+      lat,
+      lon,
+      midnight,
       /** Solar noon (local minutes) and the sun's highest elevation today. */
       noon: local(astro.noon),
       peak: astro.peak,

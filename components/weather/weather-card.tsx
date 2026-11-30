@@ -14,7 +14,6 @@ import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
-import { WeatherIconDefs } from "@/components/weather/weather-icon";
 import { cToF, formatClock, isoMinutes, kmhToMph, zonedParts } from "@/lib/format";
 import { useNow } from "@/hooks/use-now";
 import type { LatLon } from "@/hooks/use-queries";
@@ -141,7 +140,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
 
   return (
     <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-24 pt-10 sm:pt-14">
-      <WeatherIconDefs />
       <SectionIntro
         id="weather-title"
         eyebrow="Weather"

@@ -132,3 +132,53 @@ export function moonPhase(at: number) {
 }
 
 export type MoonPhase = ReturnType<typeof moonPhase>;
+
+/* ------------------------------------------------------------------ */
+/* Altitude at any moment (sun and moon)                               */
+/* ------------------------------------------------------------------ */
+
+/** Right ascension / declination (radians) from ecliptic longitude / latitude (degrees). */
+function equatorial(lonDeg: number, latDeg: number) {
+  const l = lonDeg * RAD;
+  const b = latDeg * RAD;
+  return {
+    ra: Math.atan2(Math.sin(l) * Math.cos(OBLIQUITY) - Math.tan(b) * Math.sin(OBLIQUITY), Math.cos(l)),
+    dec: Math.asin(Math.sin(b) * Math.cos(OBLIQUITY) + Math.cos(b) * Math.sin(OBLIQUITY) * Math.sin(l)),
+  };
+}
+
+/** Geometric altitude (degrees) of a body at `ra`/`dec`, seen from lat/lon at day number `d`. */
+function altitudeOf(d: number, lat: number, lon: number, ra: number, dec: number) {
+  const sidereal = (280.16 + 360.9856235 * d + lon) * RAD;
+  const H = sidereal - ra;
+  const phi = lat * RAD;
+  return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / RAD;
+}
+
+/** Sun's elevation (degrees) above the horizon at a moment, from the same orbital terms as `sunDay`. */
+export function sunAltitude(ms: number, lat: number, lon: number): number {
+  const d = toJd(ms) - J2000;
+  const M = wrap(357.5291 + 0.98560028 * d);
+  const C = 1.9148 * sin(M) + 0.02 * sin(2 * M) + 0.0003 * sin(3 * M);
+  const { ra, dec } = equatorial(M + C + 102.9372 + 180, 0);
+  return altitudeOf(d, lat, lon, ra, dec);
+}
+
+/**
+ * Moon's elevation (degrees) at a moment: low-precision lunar position (main terms) with
+ * parallax, so moonrise / moonset land within a few minutes of almanac times.
+ */
+export function moonAltitude(ms: number, lat: number, lon: number): number {
+  const d = toJd(ms) - J2000;
+  const L = 218.316 + 13.176396 * d;
+  const M = 134.963 + 13.064993 * d;
+  const F = 93.272 + 13.22935 * d;
+  const D = 297.8502 + 12.190749 * d;
+  const lonE = L + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + 0.658 * sin(2 * D) + 0.214 * sin(2 * M);
+  const latE = 5.128 * sin(F);
+  const dist = 385001 - 20905 * cos(M); // km
+  const { ra, dec } = equatorial(lonE, latE);
+  const h = altitudeOf(d, lat, lon, ra, dec);
+  // Parallax: the moon is close enough that it sits ~1° lower than seen from Earth's centre.
+  return h - Math.asin((6378 / dist) * Math.cos(h * RAD)) / RAD;
+}
