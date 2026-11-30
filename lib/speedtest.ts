@@ -1,13 +1,19 @@
 /**
- * SpeedShow measurement engine, built on the official @cloudflare/speedtest
- * library (the engine behind speed.cloudflare.com).
+ * SpeedShow measurement engine: streaming, multi-connection, time-bounded, against
+ * Cloudflare's global speed-test edge (speed.cloudflare.com, the servers behind
+ * Cloudflare's own test).
  *
- * Standard order (as Ookla / Cloudflare): a short idle-latency probe on the quiet line
- * (it also opens the connection) → download → upload. Each direction
- * ramps payload sizes and stops growing once a request lasts ~1 s, so slow
- * lines finish quickly and gigabit lines still get saturated. Final bandwidth
- * is the 90th percentile of samples; latency is the median. Loaded latency
- * (ping while the line is busy) exposes bufferbloat.
+ * How it measures (the method fast.com and Ookla use):
+ *  1. Latency: one warm-up request opens the connection, then a few empty requests on the
+ *     quiet line. Ping is time-to-first-byte from the browser's Resource Timing minus the
+ *     server's own processing time (Server-Timing); jitter is the mean change between pings.
+ *  2. Download: several parallel streams, counting bytes as they arrive, so the meter moves
+ *     within a fraction of a second. The live figure is the rate over the last second.
+ *  3. Upload: parallel POSTs with byte-level progress.
+ *  Each direction ends as soon as the rate has been steady for 1.5 s (at least 3.5 s, at most
+ *  8 s). The final speed is the trimmed mean of the per-second rates (slowest 30 % and
+ *  fastest 10 % dropped), which ignores TCP ramp-up and short bursts.
+ *  While data is moving, a small request every 0.5 s measures latency under load (bufferbloat).
  */
 
 import type { SpeedMetrics } from "@/lib/types";
@@ -19,7 +25,7 @@ export const PHASE_ORDER = ["latency", "download", "upload"] as const;
 
 export interface TestUpdate extends SpeedMetrics {
   phase: Phase;
-  /** Latest throughput sample (Mbps) for the active direction. */
+  /** Live throughput (Mbps) for the active direction: the rate over the last second. */
   live: number;
   /** Latest ping (ms) measured while the line is busy, during download/upload; null otherwise. */
   liveLoaded: number | null;
@@ -35,51 +41,46 @@ export interface RunResult extends SpeedMetrics {
 
 export const UNREACHABLE_MESSAGE =
   "Couldn't reach Cloudflare's test servers. Check your connection, pause any ad-blocker or firewall that blocks speed.cloudflare.com, then test again.";
-const STALLED_MESSAGE = "The test stalled because no data arrived for 20 seconds. Your connection may have dropped. Test again.";
+const STALLED_MESSAGE = "The test stalled because no data moved for 15 seconds. Your connection may have dropped. Test again.";
 
-const STALL_MS = 20_000;
-const TRACE_URL = "https://speed.cloudflare.com/cdn-cgi/trace";
+const BASE = "https://speed.cloudflare.com";
+const TRACE_URL = `${BASE}/cdn-cgi/trace`;
 
-/**
- * Kept short: each direction grows its request size until one request takes ~1 s, then stops,
- * so a slow line finishes in seconds and a fast one still reaches full speed. Results use the
- * 90th percentile of the samples, so a few per size are enough for a stable figure.
- */
-const MEASUREMENTS = [
-  // Idle latency first, on the quiet line (the median ignores the first, handshake-slowed probe).
-  { type: "latency" as const, numPackets: 12 },
-  { type: "download" as const, bytes: 1e5, count: 1, bypassMinDuration: true },
-  { type: "download" as const, bytes: 1e5, count: 3 },
-  { type: "download" as const, bytes: 1e6, count: 3 },
-  { type: "download" as const, bytes: 1e7, count: 3 },
-  { type: "download" as const, bytes: 2.5e7, count: 2 },
-  { type: "download" as const, bytes: 1e8, count: 2 },
-  // Only reached when 100 MB took under a second (≈ 800 Mbps+): lets gigabit and multi-gig lines
-  // finish ramping up, as Cloudflare's own test does, instead of stopping short and reading low.
-  { type: "download" as const, bytes: 2.5e8, count: 2 },
-  { type: "upload" as const, bytes: 1e5, count: 3 },
-  { type: "upload" as const, bytes: 1e6, count: 3 },
-  { type: "upload" as const, bytes: 1e7, count: 2 },
-  { type: "upload" as const, bytes: 2.5e7, count: 2 },
-  { type: "upload" as const, bytes: 5e7, count: 2 },
-];
+const CFG = {
+  pings: 6,
+  pingGapMs: 60,
+  downStreams: 4,
+  /** More parallel downloads once the line proves fast (one TCP stream can't fill a gigabit line). */
+  downStreamsFast: 8,
+  upStreams: 4,
+  downBytes: 50_000_000, // per request; streams are cut off when the stage ends
+  minMs: 3500,
+  maxMs: 8000,
+  windowMs: 1000,
+  tickMs: 100,
+  stableMs: 1500,
+  stableTolerance: 0.08,
+  loadedEveryMs: 500,
+  stallMs: 15_000,
+} as const;
 
 /** Cloudflare data-centre codes → city, for the most common edges. */
 const COLO: Record<string, string> = {
-  AMS: "Amsterdam", ARN: "Stockholm", ATL: "Atlanta", BKK: "Bangkok", BOM: "Mumbai", CDG: "Paris", CGK: "Jakarta",
+  AMS: "Amsterdam", ARN: "Stockholm", ATL: "Atlanta", BKK: "Bangkok", BOM: "Mumbai", BUD: "Budapest", CDG: "Paris", CGK: "Jakarta",
   DEL: "New Delhi", DFW: "Dallas", DOH: "Doha", DXB: "Dubai", EWR: "Newark", FRA: "Frankfurt", GRU: "São Paulo",
   HKG: "Hong Kong", IAD: "Ashburn", IST: "Istanbul", JNB: "Johannesburg", KHI: "Karachi", KUL: "Kuala Lumpur",
   LAX: "Los Angeles", LHR: "London", ISB: "Islamabad", LHE: "Lahore", MAD: "Madrid", MAN: "Manchester", MIA: "Miami",
-  MRS: "Marseille", MXP: "Milan", NRT: "Tokyo", ORD: "Chicago", RUH: "Riyadh", SEA: "Seattle", SIN: "Singapore",
-  SJC: "San Jose", SYD: "Sydney", TAS: "Tashkent", THR: "Tehran", WAW: "Warsaw", YYZ: "Toronto", ZRH: "Zurich", VIE: "Vienna",
+  MRS: "Marseille", MXP: "Milan", NRT: "Tokyo", ORD: "Chicago", OTP: "Bucharest", PRG: "Prague", RUH: "Riyadh", SEA: "Seattle", SIN: "Singapore",
+  SJC: "San Jose", SOF: "Sofia", SYD: "Sydney", TAS: "Tashkent", THR: "Tehran", WAW: "Warsaw", YYZ: "Toronto", ZRH: "Zurich", VIE: "Vienna",
 };
+const coloName = (colo: string) => (COLO[colo] ? `${COLO[colo]} (${colo})` : `Cloudflare ${colo}`);
 
 /** Which Cloudflare edge serves this visitor, e.g. "Frankfurt (FRA)". Never throws. */
 export async function fetchServerName(signal?: AbortSignal): Promise<string> {
   try {
     const res = await fetch(TRACE_URL, { signal, cache: "no-store" });
     const colo = /^colo=([A-Z]{3})$/m.exec(await res.text())?.[1];
-    if (colo) return COLO[colo] ? `${COLO[colo]} (${colo})` : `Cloudflare ${colo}`;
+    if (colo) return coloName(colo);
   } catch {
     /* blocked by CORS or network: fall through */
   }
@@ -88,159 +89,300 @@ export async function fetchServerName(signal?: AbortSignal): Promise<string> {
 
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 const abortError = () => new DOMException("Aborted", "AbortError");
-
-const mbps = (bps: unknown): number | null => (typeof bps === "number" && bps > 0 ? bps / 1e6 : null);
-const ms = (v: unknown): number | null => (typeof v === "number" && v > 0 ? Math.round(v * 10) / 10 : null);
-
-/** The subset of the engine's results API we rely on (all optional for safety across versions). */
-interface EngineResults {
-  /** The library returns a typed summary object; we read the fields we need defensively. */
-  getSummary: () => object;
-  getUnloadedLatency?: () => number | null | undefined;
-  getUnloadedJitter?: () => number | null | undefined;
-  getDownLoadedLatency?: () => number | null | undefined;
-  getUpLoadedLatency?: () => number | null | undefined;
-  getDownloadBandwidthPoints?: () => { bps?: number; transferSize?: number }[];
-  getUploadBandwidthPoints?: () => { bps?: number; transferSize?: number }[];
-  getDownLoadedLatencyPoints?: () => number[];
-  getUpLoadedLatencyPoints?: () => number[];
-}
-
-function readMetrics(r: EngineResults): SpeedMetrics {
-  const sum = (r.getSummary() ?? {}) as Record<string, unknown>;
-  return {
-    download: mbps(sum.download),
-    upload: mbps(sum.upload),
-    latency: ms(r.getUnloadedLatency?.() ?? sum.latency),
-    jitter: ms(r.getUnloadedJitter?.() ?? sum.jitter),
-    loadedDown: ms(r.getDownLoadedLatency?.() ?? sum.downLoadedLatency),
-    loadedUp: ms(r.getUpLoadedLatency?.() ?? sum.upLoadedLatency),
-  };
-}
-
-/** Bytes on the wire so far, from every finished download and upload request. */
-function transferred(r: EngineResults): number {
-  const sum = (pts: { transferSize?: number }[] | undefined) => (pts ?? []).reduce((t, p) => t + (typeof p.transferSize === "number" && p.transferSize > 0 ? p.transferSize : 0), 0);
-  return sum(r.getDownloadBandwidthPoints?.()) + sum(r.getUploadBandwidthPoints?.());
-}
-
-/** The most recent ping taken while the active direction is saturating the line. */
-function latestLoaded(r: EngineResults, phase: Phase): number | null {
-  const pts = phase === "download" ? r.getDownLoadedLatencyPoints?.() : phase === "upload" ? r.getUpLoadedLatencyPoints?.() : undefined;
-  const v = pts?.length ? pts[pts.length - 1] : null;
-  return typeof v === "number" && v > 0 ? Math.round(v * 10) / 10 : null;
-}
-
-function lastSample(points: { bps?: number }[] | undefined): number | null {
-  return points?.length ? mbps(points[points.length - 1]?.bps) : null;
-}
-
-/** Load the engine ahead of time (call when the browser is idle). */
-export const preloadEngine = () => import("@cloudflare/speedtest").catch(() => undefined);
-
-export async function runSpeedTest({
-  signal,
-  onUpdate,
-}: {
-  signal: AbortSignal;
-  onUpdate: (u: TestUpdate) => void;
-}): Promise<RunResult> {
-  if (signal.aborted) throw abortError();
-  const serverPromise = fetchServerName(signal);
-  const { default: SpeedTest } = await import("@cloudflare/speedtest");
-  if (signal.aborted) throw abortError();
-
-  return new Promise<RunResult>((resolve, reject) => {
-    let settled = false;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
-    let phase: Phase = "latency";
-    let live = 0;
-
-    const engine = new SpeedTest({
-      autoStart: false,
-      measurements: MEASUREMENTS,
-      logMeasurementApiUrl: null,
-      logAimApiUrl: null,
-      measureDownloadLoadedLatency: true,
-      measureUploadLoadedLatency: true,
-      bandwidthFinishRequestDuration: 1000,
-      bandwidthMinRequestDuration: 10,
-      bandwidthPercentile: 0.9,
-      latencyPercentile: 0.5,
-    });
-
-    const finish = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(watchdog);
+const nonce = () => Math.random().toString(36).slice(2);
+const round1 = (v: number) => Math.round(v * 10) / 10;
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((res, rej) => {
+    if (signal.aborted) return rej(abortError());
+    const onAbort = () => {
+      clearTimeout(t);
+      rej(abortError());
+    };
+    const t = setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
-      try {
-        engine.pause();
-      } catch {
-        /* already stopped */
-      }
-      fn();
-    };
-    const fail = (err: unknown) =>
-      finish(() => reject(signal.aborted ? abortError() : err instanceof Error ? err : new Error(String(err || UNREACHABLE_MESSAGE))));
-    const onAbort = () => fail(abortError());
-    const armWatchdog = () => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(() => fail(new Error(STALLED_MESSAGE)), STALL_MS);
-    };
-
+      res();
+    }, ms);
     signal.addEventListener("abort", onAbort, { once: true });
-
-    // Switch the UI the moment a stage starts, not when its first sample lands.
-    engine.onPhaseChange = ({ measurement }: { measurement?: { type?: string } }) => {
-      const type = measurement?.type;
-      if (settled || (type !== "download" && type !== "upload" && type !== "latency") || type === phase) return;
-      phase = type;
-      live = type === "latency" ? 0 : live;
-      armWatchdog();
-      try {
-        const r = engine.results as EngineResults;
-        onUpdate({ ...readMetrics(r), phase, live, liveLoaded: null, bytes: transferred(r) });
-      } catch {
-        /* results not ready yet */
-      }
-    };
-
-    engine.onResultsChange = ({ type }: { type?: string }) => {
-      if (settled) return;
-      armWatchdog();
-      try {
-        const results = engine.results as EngineResults;
-        if (type === "download" || type === "upload" || type === "latency") phase = type;
-        const sample =
-          phase === "download"
-            ? lastSample(results.getDownloadBandwidthPoints?.())
-            : phase === "upload"
-              ? lastSample(results.getUploadBandwidthPoints?.())
-              : null;
-        const metrics = readMetrics(results);
-        live = sample ?? (phase === "upload" ? metrics.upload : metrics.download) ?? live;
-        onUpdate({ ...metrics, phase, live, liveLoaded: latestLoaded(results, phase), bytes: transferred(results) });
-      } catch {
-        /* intermediate results can be incomplete */
-      }
-    };
-
-    engine.onFinish = (results: EngineResults) => {
-      const metrics = readMetrics(results);
-      if (!metrics.download && !metrics.upload) return fail(new Error(UNREACHABLE_MESSAGE));
-      const fallback = new Promise<string>((r) => setTimeout(() => r("Cloudflare edge"), 1500));
-      void Promise.race([serverPromise, fallback]).then((server) => finish(() => resolve({ ...metrics, server, bytes: transferred(results) })));
-    };
-
-    engine.onError = (e: unknown) => fail(new Error(typeof e === "string" && e ? `${UNREACHABLE_MESSAGE} (${e})` : UNREACHABLE_MESSAGE));
-
-    onUpdate({ download: null, upload: null, latency: null, jitter: null, loadedDown: null, loadedUp: null, phase, live: 0, liveLoaded: null, bytes: 0 });
-    armWatchdog();
-    try {
-      engine.play();
-    } catch (e) {
-      fail(e);
-    }
   });
+
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+/** Mean after dropping the slowest 30 % and fastest 10 % (ramp-up and bursts). */
+function trimmedMean(xs: number[]) {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const kept = s.slice(Math.floor(s.length * 0.3), Math.max(Math.floor(s.length * 0.3) + 1, Math.ceil(s.length * 0.9)));
+  return kept.reduce((t, v) => t + v, 0) / kept.length;
+}
+
+/** Server processing time (ms) from Server-Timing, so ping is network time only. */
+function serverTime(res: Response): number {
+  const h = res.headers.get("server-timing");
+  if (!h) return 0;
+  const direct = h.match(/(?:^|,\s*)cfReq(?:uest)?Dur(?:ation)?;\s*dur=([0-9.]+)/i);
+  if (direct) return +direct[1];
+  let sum = 0;
+  for (const m of h.matchAll(/(?:^|,\s*)cfSpeed[a-zA-Z]*;\s*dur=([0-9.]+)/gi)) sum += +m[1];
+  return sum;
+}
+
+/** One empty request; returns its round-trip time (ms) and the serving data centre. */
+async function probe(signal: AbortSignal, precise: boolean): Promise<{ ms: number; colo: string | null }> {
+  const url = `${BASE}/__down?bytes=0&r=${nonce()}`;
+  const t0 = performance.now();
+  const res = await fetch(url, { signal, cache: "no-store" });
+  await res.arrayBuffer();
+  const wall = performance.now() - t0;
+  const server = serverTime(res);
+  let ms = wall;
+  if (precise) {
+    // Resource Timing isolates request → first byte (no DNS, queueing or body read).
+    const entry = performance.getEntriesByName(url).pop() as PerformanceResourceTiming | undefined;
+    if (entry && entry.requestStart > 0 && entry.responseStart > entry.requestStart) ms = entry.responseStart - entry.requestStart;
+  }
+  const net = ms - server;
+  return { ms: net > 1 ? net : ms, colo: res.headers.get("cf-meta-colo") };
+}
+
+/** Byte counter sampled on a fixed tick: live rate over the last second, plus the per-tick history. */
+class Meter {
+  total = 0;
+  private readonly start = performance.now();
+  private readonly marks: { t: number; bytes: number }[] = [{ t: 0, bytes: 0 }];
+  /** Rate over the last second at each tick after the first second, Mbps. */
+  readonly rates: { t: number; mbps: number }[] = [];
+  add(n: number) {
+    if (n > 0) this.total += n;
+  }
+  elapsed() {
+    return performance.now() - this.start;
+  }
+  /** Record a tick; returns the live rate in Mbps. */
+  tick(): number {
+    const t = this.elapsed();
+    this.marks.push({ t, bytes: this.total });
+    let from = this.marks[0];
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      if (this.marks[i].t <= t - CFG.windowMs) {
+        from = this.marks[i];
+        break;
+      }
+    }
+    const span = Math.max(1, t - from.t);
+    const mbps = ((this.total - from.bytes) * 8) / span / 1000;
+    if (t >= CFG.windowMs) this.rates.push({ t, mbps });
+    if (this.marks.length > 200) this.marks.splice(0, this.marks.length - 200);
+    return mbps;
+  }
+  /** Steady when every per-second rate over the last `stableMs` is within the tolerance of their mean. */
+  steady(): boolean {
+    const t = this.elapsed();
+    const recent = this.rates.filter((r) => r.t >= t - CFG.stableMs).map((r) => r.mbps);
+    if (recent.length < CFG.stableMs / CFG.tickMs - 1) return false;
+    const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
+    return mean > 0 && recent.every((r) => Math.abs(r - mean) <= mean * CFG.stableTolerance);
+  }
+  result(ignoreBeforeMs = 0): number | null {
+    const rates = this.rates.filter((r) => r.t >= ignoreBeforeMs).map((r) => r.mbps);
+    const v = trimmedMean(rates.length >= 3 ? rates : this.rates.map((r) => r.mbps));
+    if (v != null && v > 0) return v;
+    const t = this.elapsed();
+    return this.total > 0 && t > 0 ? (this.total * 8) / t / 1000 : null;
+  }
+}
+
+/** Random, incompressible upload payload (generated once, reused by every upload). */
+let payload: Blob | null = null;
+function uploadBlob(): Blob {
+  if (payload) return payload;
+  const chunk = new Uint8Array(4 * 1024 * 1024);
+  for (let i = 0; i < chunk.length; i += 65536) crypto.getRandomValues(chunk.subarray(i, i + 65536));
+  payload = new Blob(Array.from({ length: 8 }, () => chunk)); // 32 MiB without 32 MiB of memory
+  return payload;
+}
+
+/** Warm DNS + TLS to the test servers ahead of the test (call when the browser is idle). */
+export const preloadEngine = () =>
+  fetch(`${BASE}/__down?bytes=0&r=${nonce()}`, { cache: "no-store" })
+    .then((r) => r.arrayBuffer())
+    .catch(() => undefined);
+
+export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; onUpdate: (u: TestUpdate) => void }): Promise<RunResult> {
+  if (signal.aborted) throw abortError();
+  try {
+    performance.setResourceTimingBufferSize(1000);
+  } catch {
+    /* older browsers */
+  }
+
+  const metrics: SpeedMetrics = { download: null, upload: null, latency: null, jitter: null, loadedDown: null, loadedUp: null };
+  let colo: string | null = null;
+  let downMeter: Meter | null = null;
+  let upMeter: Meter | null = null;
+  const bytes = () => (downMeter?.total ?? 0) + (upMeter?.total ?? 0);
+  const emit = (phase: Phase, live: number, liveLoaded: number | null) => onUpdate({ ...metrics, phase, live, liveLoaded, bytes: bytes() });
+
+  /* ---------------- 1. Latency on the quiet line ---------------- */
+  emit("latency", 0, null);
+  const fail = (e: unknown): never => {
+    if (signal.aborted || isAbort(e)) throw abortError();
+    throw new Error(UNREACHABLE_MESSAGE);
+  };
+  // One warm-up opens the connection (DNS + TLS), then the pings go out 60 ms apart without
+  // waiting for each other: about one round trip in total instead of one per ping.
+  const warm = await probe(signal, true).catch(fail);
+  colo ??= warm.colo;
+  const results = await Promise.all(
+    Array.from({ length: CFG.pings }, async (_, i) => {
+      await sleep(i * CFG.pingGapMs, signal);
+      return probe(signal, true);
+    }),
+  ).catch(fail);
+  const pings = results.map((r) => r.ms);
+  metrics.latency = round1(median(pings) ?? warm.ms);
+  // Jitter: mean change between consecutive pings, in the order they were sent.
+  metrics.jitter = round1(pings.slice(1).reduce((t, v, k) => t + Math.abs(v - pings[k]), 0) / (pings.length - 1));
+  emit("latency", 0, null);
+
+  /* ---------------- 2 & 3. Download, then upload ---------------- */
+  async function stage(dir: "download" | "upload"): Promise<void> {
+    const meter = new Meter();
+    if (dir === "download") downMeter = meter;
+    else upMeter = meter;
+    const ctl = new AbortController();
+    const onOuterAbort = () => ctl.abort();
+    signal.addEventListener("abort", onOuterAbort, { once: true });
+    const loaded: number[] = [];
+    let liveLoaded: number | null = null;
+    let failures = 0;
+    let fatal: Error | null = null;
+
+    const download = async () => {
+      while (!ctl.signal.aborted) {
+        try {
+          const res = await fetch(`${BASE}/__down?bytes=${CFG.downBytes}&r=${nonce()}`, { signal: ctl.signal, cache: "no-store" });
+          if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+          colo ??= res.headers.get("cf-meta-colo");
+          const reader = res.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            meter.add(value.byteLength);
+          }
+        } catch (e) {
+          if (ctl.signal.aborted) return;
+          if (++failures > 6) fatal = new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
+          await sleep(200, ctl.signal).catch(() => undefined);
+        }
+      }
+    };
+
+    const upload = async () => {
+      let size = 1_000_000;
+      while (!ctl.signal.aborted) {
+        const started = performance.now();
+        const ok = await new Promise<boolean>((resolve) => {
+          const xhr = new XMLHttpRequest();
+          let sent = 0;
+          const abort = () => xhr.abort();
+          ctl.signal.addEventListener("abort", abort, { once: true });
+          const done = (v: boolean) => {
+            ctl.signal.removeEventListener("abort", abort);
+            resolve(v);
+          };
+          xhr.open("POST", `${BASE}/__up?r=${nonce()}`);
+          xhr.upload.onprogress = (e) => {
+            meter.add(e.loaded - sent);
+            sent = e.loaded;
+          };
+          xhr.onload = () => {
+            meter.add(size - sent);
+            done(xhr.status >= 200 && xhr.status < 300);
+          };
+          xhr.onerror = () => done(false);
+          xhr.onabort = () => done(true);
+          xhr.send(uploadBlob().slice(0, size));
+        });
+        if (ctl.signal.aborted) return;
+        if (!ok) {
+          if (++failures > 6) fatal = new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
+          await sleep(200, ctl.signal).catch(() => undefined);
+          continue;
+        }
+        // Next request sized to take about a second at this stream's pace (256 kB … 32 MB).
+        const took = Math.max(50, performance.now() - started);
+        size = Math.round(Math.min(32_000_000, Math.max(256_000, (size / took) * 1000)));
+      }
+    };
+
+    // Latency under load, sampled while the line is busy.
+    const pinger = async () => {
+      while (!ctl.signal.aborted) {
+        await sleep(CFG.loadedEveryMs, ctl.signal).catch(() => undefined);
+        if (ctl.signal.aborted) return;
+        try {
+          const p = await probe(ctl.signal, false);
+          if (ctl.signal.aborted) return;
+          loaded.push(p.ms);
+          liveLoaded = round1(p.ms);
+        } catch {
+          /* a lost probe just means one sample fewer */
+        }
+      }
+    };
+
+    const worker = dir === "download" ? download : upload;
+    const workers: Promise<void>[] = Array.from({ length: dir === "download" ? CFG.downStreams : CFG.upStreams }, () => worker());
+    workers.push(pinger());
+
+    try {
+      let lastBytes = 0;
+      let lastMove = performance.now();
+      let addedStreams = false;
+      for (;;) {
+        await sleep(CFG.tickMs, signal);
+        if (fatal) throw fatal;
+        const live = meter.tick();
+        const t = meter.elapsed();
+        if (meter.total !== lastBytes) {
+          lastBytes = meter.total;
+          lastMove = performance.now();
+        } else if (performance.now() - lastMove > CFG.stallMs) {
+          throw new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
+        }
+        if (dir === "download" && !addedStreams && t > 1500 && live > 150) {
+          addedStreams = true;
+          for (let i = CFG.downStreams; i < CFG.downStreamsFast; i++) workers.push(download());
+        }
+        // Provisional result while it runs (upload ignores the first 1.5 s of socket-buffer burst).
+        const ignore = dir === "upload" ? 1500 : 0;
+        if (dir === "download") metrics.download = t >= CFG.windowMs ? meter.result(ignore) : null;
+        else metrics.upload = t >= CFG.windowMs ? meter.result(ignore) : null;
+        const lm = median(loaded);
+        if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
+        emit(dir, live, liveLoaded);
+        if (t >= CFG.maxMs || (t >= CFG.minMs && meter.steady())) break;
+      }
+      if (meter.total === 0) throw new Error(UNREACHABLE_MESSAGE);
+    } finally {
+      ctl.abort();
+      signal.removeEventListener("abort", onOuterAbort);
+      await Promise.allSettled(workers);
+    }
+  }
+
+  try {
+    await stage("download");
+    await stage("upload");
+  } catch (e) {
+    if (signal.aborted || isAbort(e)) throw abortError();
+    throw e instanceof Error ? e : new Error(UNREACHABLE_MESSAGE);
+  }
+
+  const server = colo ? coloName(colo) : await Promise.race([fetchServerName(signal), new Promise<string>((r) => setTimeout(() => r("Cloudflare edge"), 1500))]);
+  return { ...metrics, server, bytes: bytes() };
 }

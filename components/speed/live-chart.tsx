@@ -34,7 +34,6 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
   };
   const tip = pts[pts.length - 1];
   const tipColor = METRICS[series[series.length - 1]?.phase ?? "download"].ink.from;
-  const scale = formatSpeed(max);
 
   return (
     <div className="flex h-full flex-col">
@@ -72,7 +71,7 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
               </React.Fragment>
             ))}
           </defs>
-          {[0.25, 0.5, 0.75].map((g) => {
+          {[0, 0.25, 0.5, 0.75].map((g) => {
             const y = BOX.top + (H - BOX.top - BOX.bottom) * g;
             return <line key={g} x1="0" x2={W} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="4 8" vectorEffect="non-scaling-stroke" />;
           })}
@@ -94,10 +93,22 @@ export const LiveChart = React.memo(function LiveChart({ series, live }: { serie
             style={{ left: `${(tip[0] / W) * 100}%`, top: `${(tip[1] / H) * 100}%`, borderColor: tipColor, color: tipColor }}
           />
         ) : null}
-        <span className="pointer-events-none absolute top-2 right-3 text-[0.7rem] text-muted-foreground tabular-nums">
-          <span className="sr-only">Scale maximum: </span>
-          {scale.value} {scale.unit}
-        </span>
+        {/* Value of each gridline (top = scale maximum) */}
+        {series.length
+          ? [0, 0.25, 0.5, 0.75].map((g) => {
+              const v = formatSpeed(max * (1 - g));
+              return (
+                <span
+                  key={g}
+                  className="pointer-events-none absolute right-2 -translate-y-1/2 rounded bg-[var(--surface)]/70 px-1 text-[0.65rem] leading-tight text-muted-foreground tabular-nums"
+                  style={{ top: `${((BOX.top + (H - BOX.top - BOX.bottom) * g) / H) * 100}%` }}
+                >
+                  {g === 0 ? <span className="sr-only">Scale maximum: </span> : null}
+                  {v.value} {v.unit}
+                </span>
+              );
+            })
+          : null}
         {!series.length ? <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">The speed curve appears here during the test</span> : null}
       </div>
       </div>
