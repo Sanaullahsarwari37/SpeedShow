@@ -10,6 +10,8 @@ function resolveSiteUrl(): string {
 export const siteConfig = {
   name: "SpeedShow",
   brand: "TalkNest",
+  /** The person who designed and built the site (footer credit and page metadata). */
+  author: "Sanaullah Sarwari",
   /** ~60 characters: fits Google's title width. */
   title: "Internet Speed Test: Download, Upload & Ping | SpeedShow",
   /** ~155 characters: fits Google's snippet width. */

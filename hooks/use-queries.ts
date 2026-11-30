@@ -30,8 +30,10 @@ export function useWeather(lat: number | null | undefined, lon: number | null | 
     queryKey: ["weather", lat, lon],
     queryFn: ({ signal }) => fetchJson<WeatherData>(`/api/weather?lat=${lat}&lon=${lon}`, signal),
     enabled: typeof lat === "number" && typeof lon === "number",
-    staleTime: 10 * MIN,
+    staleTime: 5 * MIN,
     refetchInterval: 15 * MIN,
+    // Coming back to the tab after a while shows current conditions, not the ones from when it was opened.
+    refetchOnWindowFocus: true,
     // Two retries with backoff ride out a flaky connection; old data stays on screen meanwhile.
     retry: 2,
     retryDelay: (n) => Math.min(8000, 1000 * 2 ** n),

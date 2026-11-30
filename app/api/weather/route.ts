@@ -29,15 +29,18 @@ export async function GET(req: Request): Promise<Response> {
 
   const key = process.env.OPEN_METEO_API_KEY || undefined;
   const cacheKey = `${lat},${lon}`;
+  // Always fetched live. A server-side data cache serves an expired copy to the next
+  // visitor while it refreshes, which can show a forecast that is hours old as "now".
   const [forecast, air] = await Promise.all([
-    withRetry(() => getJson(buildForecastUrl(lat, lon, key), { timeoutMs: 6000, revalidate: 600 })),
-    getJson(buildAirUrl(lat, lon, key), { timeoutMs: 3000, revalidate: 1800 }),
+    withRetry(() => getJson(buildForecastUrl(lat, lon, key), { timeoutMs: 6000 })),
+    getJson(buildAirUrl(lat, lon, key), { timeoutMs: 3000 }),
   ]);
 
   const data = forecast ? normalizeWeather(forecast, lat, lon, parseAir(air) ?? lastGood.get(cacheKey)?.air ?? null) : null;
   if (data) {
     lastGood.set(cacheKey, data);
-    return json(data, { cache: "public, max-age=300, s-maxage=600, stale-while-revalidate=600" });
+    // Short shared cache only: at most a few minutes old, never served stale for long.
+    return json(data, { cache: "public, max-age=120, s-maxage=300, stale-while-revalidate=60" });
   }
 
   const fallback = lastGood.get(cacheKey);

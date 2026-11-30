@@ -55,6 +55,12 @@ export function useSunState(data: WeatherData | undefined) {
       }
     }
     const moon = moonPhase(now ?? Date.parse(data.updatedAt));
+    // Where the moon is: it crosses the meridian about phase × 24 h after the sun does
+    // (new moon with the sun, full moon at midnight) and is up for ~12 h 25 min around that.
+    const MOON_HALF = 372;
+    const transit = ((rise != null && set != null ? (rise + set) / 2 : 720) + moon.fraction * 1440) % 1440;
+    const sinceRise = (((minutes - (transit - MOON_HALF)) % 1440) + 1440) % 1440;
+    const moonSky = moon.illumination > 0.04 && sinceRise <= 2 * MOON_HALF ? sinceRise / (2 * MOON_HALF) : null;
     const tomorrow: WeatherDay | undefined = data.daily[idx + 1];
     const tRise = isoMinutes(tomorrow?.sunrise);
     const tSet = isoMinutes(tomorrow?.sunset);
@@ -72,6 +78,11 @@ export function useSunState(data: WeatherData | undefined) {
       daylightChange: !polar && tRise != null && tSet != null && tSet > tRise ? tSet - tRise - (set - rise) : null,
       /** Minutes since local midnight at the place. */
       minutes,
+      /** 0..1 progress of the moon across the sky (moonrise → moonset), null while it is down. */
+      moonSky,
+      /** Approximate moonrise / moonset today (local minutes; ±30 min from the phase model). */
+      moonRise: (((transit - MOON_HALF) % 1440) + 1440) % 1440,
+      moonSet: (transit + MOON_HALF) % 1440,
       /** Solar noon (local minutes) and the sun's highest elevation today. */
       noon: local(astro.noon),
       peak: astro.peak,

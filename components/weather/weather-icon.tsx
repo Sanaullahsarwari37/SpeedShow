@@ -31,8 +31,8 @@ export function WeatherIconDefs() {
         </radialGradient>
         <radialGradient id="wi-moon" cx="0.3" cy="0.3" r="0.85">
           <stop offset="0" stopColor="#fffdf3" />
-          <stop offset="0.55" stopColor="#e4e3dc" />
-          <stop offset="1" stopColor="#a9adbd" />
+          <stop offset="0.5" stopColor="#dedcd3" />
+          <stop offset="1" stopColor="#8f96aa" />
         </radialGradient>
         <radialGradient id="wi-moon-glow">
           <stop offset="0.55" stopColor="#c7d2fe" stopOpacity="0.28" />
@@ -42,7 +42,7 @@ export function WeatherIconDefs() {
         <linearGradient id="wi-cloud" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="49">
           <stop offset="0" stopColor="#ffffff" />
           <stop offset="0.55" stopColor="#eef2f7" />
-          <stop offset="1" stopColor="#b9c4d3" />
+          <stop offset="1" stopColor="#a5b1c2" />
         </linearGradient>
         <linearGradient id="wi-cloud-grey" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="49">
           <stop offset="0" stopColor="#e7ebf1" />
@@ -74,7 +74,7 @@ export function WeatherIconDefs() {
         </linearGradient>
         {/* Soft contact shadow: separates a white cloud from a white card. */}
         <filter id="wi-shadow" x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="1.6" stdDeviation="1.4" floodColor="#0f172a" floodOpacity="0.22" />
+          <feDropShadow dx="0" dy="1.6" stdDeviation="1.4" floodColor="#0f172a" floodOpacity="0.3" />
         </filter>
         <filter id="wi-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feDropShadow dx="0" dy="0" stdDeviation="1.8" floodColor="#ffd23f" floodOpacity="0.9" />
@@ -109,7 +109,7 @@ function Cloud({ shade = "light", transform }: { shade?: Shade; transform?: stri
 
 function Sun({ cx = 32, cy = 32, r = 12 }: { cx?: number; cy?: number; r?: number }) {
   return (
-    <g className="wi-sun">
+    <g>
       <circle cx={cx} cy={cy} r={r * 1.85} fill="url(#wi-sun-glow)" />
       <circle cx={cx} cy={cy} r={r} fill="url(#wi-sun)" />
     </g>
@@ -124,7 +124,7 @@ function Moon({ cx = 32, cy = 32, r = 14 }: { cx?: number; cy?: number; r?: numb
   return (
     <g>
       <circle cx={cx} cy={cy} r={r * 1.45} fill="url(#wi-moon-glow)" />
-      <path d={`M${tx} ${ty}A${r} ${r} 0 1 0 ${tx} ${by}A${r * 0.95} ${r * 0.95} 0 0 1 ${tx} ${ty}Z`} fill="url(#wi-moon)" stroke="#8f96aa" strokeOpacity="0.45" strokeWidth="0.6" />
+      <path d={`M${tx} ${ty}A${r} ${r} 0 1 0 ${tx} ${by}A${r * 0.95} ${r * 0.95} 0 0 1 ${tx} ${ty}Z`} fill="url(#wi-moon)" stroke="#7c8399" strokeOpacity="0.7" strokeWidth="0.7" />
       <g fill="#8d93a6" opacity="0.35">
         <circle cx={cx - r * 0.55} cy={cy - r * 0.25} r={r * 0.13} />
         <circle cx={cx - r * 0.35} cy={cy + r * 0.38} r={r * 0.09} />
@@ -134,18 +134,18 @@ function Moon({ cx = 32, cy = 32, r = 14 }: { cx?: number; cy?: number; r?: numb
   );
 }
 
-function Drop({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number; delay?: number }) {
+function Drop({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(14) scale(${s})`}>
-      <path className="wi-fall" style={{ animationDelay: `${delay}s` }} d="M0 -5.5C1.9 -2.4 3 -0.7 3 1.2A3 3 0 0 1 -3 1.2C-3 -0.7 -1.9 -2.4 0 -5.5Z" fill="url(#wi-drop)" />
+      <path d="M0 -5.5C1.9 -2.4 3 -0.7 3 1.2A3 3 0 0 1 -3 1.2C-3 -0.7 -1.9 -2.4 0 -5.5Z" fill="url(#wi-drop)" />
     </g>
   );
 }
 
-function Flake({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number; delay?: number }) {
+function Flake({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <g className="wi-flake" style={{ animationDelay: `${delay}s` }} stroke="#7fb6e6" strokeWidth="1.3" strokeLinecap="round">
+      <g stroke="#7fb6e6" strokeWidth="1.3" strokeLinecap="round">
         <path d="M0 -4V4M-3.5 -2L3.5 2M-3.5 2L3.5 -2" />
         <circle r="1.3" fill="#eaf6ff" stroke="none" />
       </g>
@@ -153,12 +153,12 @@ function Flake({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number; d
   );
 }
 
-function Hail({ x, y, delay = 0 }: { x: number; y: number; delay?: number }) {
-  return <circle className="wi-fall" style={{ animationDelay: `${delay}s` }} cx={x} cy={y} r="2.3" fill="url(#wi-ice)" stroke="#8fb9de" strokeWidth="0.6" />;
+function Hail({ x, y }: { x: number; y: number }) {
+  return <circle cx={x} cy={y} r="2.3" fill="url(#wi-ice)" stroke="#8fb9de" strokeWidth="0.6" />;
 }
 
 function Bolt({ transform }: { transform?: string }) {
-  return <path className="wi-bolt" transform={transform} d="M33 37L24 51H31L27 62L40 46H33L37 37Z" fill="url(#wi-bolt)" filter="url(#wi-glow)" />;
+  return <path transform={transform} d="M33 37L24 51H31L27 62L40 46H33L37 37Z" fill="url(#wi-bolt)" filter="url(#wi-glow)" />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -226,9 +226,9 @@ function Scene({ code, isDay }: { code: number; isDay: boolean }) {
           {showers && isDay ? <Sun cx={47} cy={12} r={9.5} /> : null}
           <Cloud shade={heavy ? "dark" : "grey"} transform={UP} />
           {drops.map(([x, y], i) => (
-            <Drop key={i} x={x} y={y} s={kind === "drizzle" ? 0.7 : heavy ? 1.05 : 0.9} delay={i * 0.23} />
+            <Drop key={i} x={x} y={y} s={kind === "drizzle" ? 0.7 : heavy ? 1.05 : 0.9} />
           ))}
-          {freezing ? <Hail x={45} y={58} delay={0.5} /> : null}
+          {freezing ? <Hail x={45} y={58} /> : null}
         </>
       );
     }
@@ -239,7 +239,7 @@ function Scene({ code, isDay }: { code: number; isDay: boolean }) {
           {showers && isDay ? <Sun cx={47} cy={12} r={9.5} /> : null}
           <Cloud shade="grey" transform={UP} />
           {flakes.map(([x, y], i) => (
-            <Flake key={i} x={x} y={y} s={0.95} delay={i * 0.4} />
+            <Flake key={i} x={x} y={y} s={0.95} />
           ))}
         </>
       );
@@ -252,13 +252,13 @@ function Scene({ code, isDay }: { code: number; isDay: boolean }) {
           {hail ? (
             <>
               <Hail x={20} y={52} />
-              <Hail x={45} y={54} delay={0.4} />
-              <Hail x={40} y={61} delay={0.8} />
+              <Hail x={45} y={54} />
+              <Hail x={40} y={61} />
             </>
           ) : (
             <>
               <Drop x={20} y={52} s={0.85} />
-              <Drop x={45} y={52} s={0.85} delay={0.35} />
+              <Drop x={45} y={52} s={0.85} />
             </>
           )}
         </>
@@ -266,24 +266,35 @@ function Scene({ code, isDay }: { code: number; isDay: boolean }) {
   }
 }
 
-/**
- * Weather icon for a WMO code. `animated` adds gentle motion (falling drops and flakes,
- * a flickering bolt, a breathing sun) for the one large icon; lists stay still.
- */
-export const WeatherIcon = React.memo(function WeatherIcon({
-  code,
-  isDay = true,
-  animated = false,
-  className,
-}: {
-  code: number;
-  isDay?: boolean;
-  animated?: boolean;
-  className?: string;
-}) {
+/** Weather icon for a WMO code (day or night variant). */
+export const WeatherIcon = React.memo(function WeatherIcon({ code, isDay = true, className }: { code: number; isDay?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={cn("shrink-0 overflow-visible", animated && "wi-live", className)} aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 64 64" className={cn("shrink-0 overflow-visible", className)} aria-hidden="true" focusable="false">
       <Scene code={code} isDay={isDay} />
     </svg>
   );
 });
+
+/**
+ * Sunrise / sunset: half a sun on the horizon with its glow, an arrow for the direction,
+ * and a warmer cast at sunset. Uses the shared gradients, like the weather icons.
+ */
+export function SunHorizonIcon({ dir, className }: { dir: "up" | "down"; className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={cn("shrink-0 overflow-visible", className)} aria-hidden="true" focusable="false">
+      <path d="M10 44A22 22 0 0 1 54 44Z" fill="url(#wi-sun-glow)" />
+      <path d="M19 44A13 13 0 0 1 45 44Z" fill="url(#wi-sun)" />
+      {dir === "down" ? <path d="M19 44A13 13 0 0 1 45 44Z" fill="#ff6a2b" opacity="0.32" /> : null}
+      <rect x="8" y="44" width="48" height="2.6" rx="1.3" fill="currentColor" opacity="0.4" />
+      <rect x="16" y="50" width="32" height="2" rx="1" fill="currentColor" opacity="0.18" />
+      <path
+        d={dir === "up" ? "M26 19L32 13L38 19M32 13V26" : "M26 20L32 26L38 20M32 26V13"}
+        fill="none"
+        stroke="#f59e0b"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

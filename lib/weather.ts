@@ -153,24 +153,29 @@ export function dayPart(now: number, rise: number | null, set: number | null, fa
 }
 
 /** Sky gradient [top, middle, horizon] for a condition and the real part of the day. */
+/**
+ * Sky colours as [zenith, middle, horizon], drawn top to bottom like a real sky:
+ * clear air is deepest blue overhead and pale near the horizon (more air to scatter through);
+ * twilight puts a warm band on the horizon under a deep-blue zenith; cloud flattens it all to grey.
+ */
 export function skyColors(kind: WeatherKind, part: DayPart): [string, string, string] {
   const wet = kind === "rain" || kind === "drizzle";
   const grey = wet || kind === "cloud" || kind === "fog" || kind === "snow";
-  if (kind === "storm") return part === "night" ? ["#07080f", "#141826", "#232838"] : ["#1d2230", "#2d3446", "#3c4458"];
+  if (kind === "storm") return part === "night" ? ["#05060c", "#10131d", "#1e2230"] : ["#1b1f2b", "#2c3240", "#4a5060"];
   if (part === "night") {
-    if (grey) return ["#0d1120", "#1a2133", "#283148"];
-    return ["#060a24", "#101848", "#1c1a52"];
+    if (grey) return ["#090b13", "#141824", "#252b3a"];
+    return ["#02040f", "#081030", "#1b2652"];
   }
   if (part === "dawn" || part === "dusk") {
-    if (grey) return ["#3a4154", "#5d6276", "#8a7c80"];
-    return part === "dawn" ? ["#1e3a8a", "#6d5bb8", "#f0a072"] : ["#1e1b4b", "#7c3a7a", "#f08a5d"];
+    if (grey) return ["#353b4b", "#5b5f70", "#8e8388"];
+    return part === "dawn" ? ["#16285e", "#6b6aa8", "#f4b386"] : ["#141a45", "#6e4a86", "#f28a5b"];
   }
-  if (wet) return ["#3f4a5c", "#56637a", "#707d92"];
-  if (kind === "snow") return ["#6f7d92", "#8d9aae", "#aab5c5"];
-  if (kind === "fog") return ["#7d8796", "#949eab", "#aab2bd"];
-  if (kind === "cloud") return ["#5b687d", "#76849a", "#93a0b3"];
-  if (kind === "partly") return ["#2f73c9", "#4b8fdb", "#86b9e9"];
-  return ["#1e66d0", "#3d8ae6", "#7fbdf2"];
+  if (wet) return ["#414b5c", "#5a6577", "#7d8796"];
+  if (kind === "snow") return ["#6e7b8f", "#919daf", "#c3cbd6"];
+  if (kind === "fog") return ["#8d96a2", "#a8b0ba", "#c7ccd3"];
+  if (kind === "cloud") return ["#5c687b", "#7c889b", "#a6afbd"];
+  if (kind === "partly") return ["#1f5cb4", "#4a8bd4", "#a9cbea"];
+  return ["#164fae", "#3b80d6", "#a5cdf0"];
 }
 
 /* ------------------------------------------------------------------ */

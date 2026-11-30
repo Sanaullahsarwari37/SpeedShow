@@ -2,6 +2,7 @@ import { Sun as SunIcon } from "lucide-react";
 
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import { MoonGlyph } from "@/components/weather/sky";
+import { SunHorizonIcon } from "@/components/weather/weather-icon";
 import type { SunState } from "@/components/weather/use-sun";
 import { useSvgId } from "@/hooks/use-ui";
 import { formatClock, formatMinutes } from "@/lib/format";
@@ -26,6 +27,29 @@ function elevation(t: number, noon: number, daylight: number) {
   return (Math.cos((2 * Math.PI * (t - noon)) / DAY) - c0) / (1 - c0);
 }
 
+/**
+ * Sky colour across the day, as [minute, colour, opacity] stops: night, civil dawn,
+ * a warm sunrise, full day, a warm sunset, dusk, night. Placed at today's real times.
+ */
+function skyBand(s: SunState): [number, string, number][] {
+  const rise = s.rise!;
+  const set = s.set!;
+  const dawn = s.civil?.up ?? rise - 30;
+  const dusk = s.civil?.down ?? set + 30;
+  const gUp = s.golden?.up ?? rise + 50;
+  const gDown = s.golden?.down ?? set - 50;
+  return [
+    [0, "#1e2b5e", 0.55],
+    [dawn, "#3b3f86", 0.5],
+    [rise, "#f59e5b", 0.55],
+    [gUp, "#8ec9f2", 0.45],
+    [gDown, "#8ec9f2", 0.45],
+    [set, "#f2845a", 0.55],
+    [dusk, "#4b3c88", 0.5],
+    [DAY, "#1e2b5e", 0.55],
+  ];
+}
+
 function SunPath({ s }: { s: SunState }) {
   const id = useSvgId("sp");
   if (s.rise == null || s.set == null || s.daylight == null) return null;
@@ -40,59 +64,75 @@ function SunPath({ s }: { s: SunState }) {
   const pts: [number, number][] = [];
   for (let t = 0; t <= DAY; t += 10) pts.push([x(t), y(t)]);
   const line = pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join("");
-  const area = `${line}L${W} ${HY}L0 ${HY}Z`;
   const now = s.minutes;
   const sx = x(now);
   const sy = y(now);
   const up = sy < HY;
+  const band = skyBand(s).sort((a, b) => a[0] - b[0]);
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Sun path today. Sunrise ${formatClock(s.rise)}, sunset ${formatClock(s.set)}. ${s.next}.`}>
       <defs>
-        <clipPath id={`${id}a`}>
-          <rect x="0" y="0" width={W} height={HY} />
-        </clipPath>
+        {/* The day's sky, left to right */}
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2={W} y2="0" gradientUnits="userSpaceOnUse">
+          {band.map(([t, c, o], i) => (
+            <stop key={i} offset={Math.min(1, Math.max(0, t / DAY))} stopColor={c} stopOpacity={o} />
+          ))}
+        </linearGradient>
+        {/* Brightest at the horizon, fading upward, like real twilight */}
+        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.15" />
+          <stop offset="1" stopColor="#fff" stopOpacity="1" />
+        </linearGradient>
+        <mask id={`${id}m`}>
+          <rect x="0" y="0" width={W} height={HY} fill={`url(#${id}f)`} />
+        </mask>
         <clipPath id={`${id}p`}>
           <rect x="0" y="0" width={sx} height={H} />
         </clipPath>
-        <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fbbf24" stopOpacity="0.3" />
-          <stop offset="1" stopColor="#fbbf24" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${id}s`}>
-          <stop offset="0" stopColor="#fde68a" stopOpacity="0.6" />
-          <stop offset="1" stopColor="#fde68a" stopOpacity="0" />
+        <radialGradient id={`${id}h`}>
+          <stop offset="0" stopColor="#fff2c2" stopOpacity="0.85" />
+          <stop offset="0.4" stopColor="#ffc94a" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#ffb020" stopOpacity="0" />
         </radialGradient>
       </defs>
 
-      {/* Daylight area above the horizon */}
-      <path d={area} fill={`url(#${id}g)`} clipPath={`url(#${id}a)`} />
-      {/* Whole day (future), then the elapsed part brighter */}
-      <path d={line} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="3 4" />
-      <path d={line} fill="none" stroke="#fbbf24" strokeWidth="2.25" strokeLinecap="round" clipPath={`url(#${id}p)`} />
+      {/* Sky above the horizon, ground below */}
+      <rect x="0" y="0" width={W} height={HY} rx="10" fill={`url(#${id}b)`} mask={`url(#${id}m)`} />
+      <rect x="0" y={HY} width={W} height={H - HY - 16} fill="currentColor" fillOpacity="0.05" />
+
+      {/* Whole day (future) dashed, the elapsed part solid */}
+      <path d={line} fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" strokeDasharray="3 4" />
+      <path d={line} fill="none" stroke="#f5a524" strokeWidth="2.25" strokeLinecap="round" clipPath={`url(#${id}p)`} />
 
       {/* Horizon + sunrise / sunset ticks */}
-      <line x1="0" x2={W} y1={HY} y2={HY} stroke="currentColor" strokeOpacity="0.25" />
+      <line x1="0" x2={W} y1={HY} y2={HY} stroke="currentColor" strokeOpacity="0.3" />
       {[s.rise, s.set].map((t, i) => (
         <g key={t}>
           <circle cx={x(t)} cy={HY} r="2.5" style={{ fill: "var(--surface)" }} stroke="currentColor" strokeOpacity="0.6" />
           {/* Outside the arc: sunrise label to its left, sunset to its right */}
-          <text x={x(t) + (i ? 7 : -7)} y={HY - 7} textAnchor={i ? "start" : "end"} fontSize="10" fill="currentColor" fillOpacity="0.8">
+          <text x={x(t) + (i ? 7 : -7)} y={HY - 7} textAnchor={i ? "start" : "end"} fontSize="10" fontWeight="500" fill="currentColor" fillOpacity="0.85">
             {formatClock(t)}
           </text>
         </g>
       ))}
       {/* Time axis */}
       {[0, 360, 720, 1080, 1440].map((t) => (
-        <text key={t} x={Math.min(W - 2, Math.max(2, x(t)))} y={H - 2} textAnchor={t === 0 ? "start" : t === 1440 ? "end" : "middle"} fontSize="9" fill="currentColor" fillOpacity="0.5">
+        <text key={t} x={Math.min(W - 2, Math.max(2, x(t)))} y={H - 2} textAnchor={t === 0 ? "start" : t === 1440 ? "end" : "middle"} fontSize="9" fill="currentColor" fillOpacity="0.6">
           {formatClock(t % DAY, { minute: undefined })}
         </text>
       ))}
 
-      {/* Now */}
-      <line x1={sx} x2={sx} y1="8" y2={HY} stroke="currentColor" strokeOpacity="0.1" />
-      {up ? <circle cx={sx} cy={sy} r="16" fill={`url(#${id}s)`} /> : null}
-      <circle cx={sx} cy={sy} r={up ? 5.5 : 4} fill={up ? "#fbbf24" : "var(--surface)"} stroke={up ? "none" : "currentColor"} strokeWidth="1.5" />
+      {/* Now: the sun itself (shared icon gradients), dimmed below the horizon */}
+      <line x1={sx} x2={sx} y1="8" y2={HY} stroke="currentColor" strokeOpacity="0.12" />
+      {up ? (
+        <g>
+          <circle cx={sx} cy={sy} r="20" fill={`url(#${id}h)`} />
+          <circle cx={sx} cy={sy} r="6.5" fill="url(#wi-sun)" />
+        </g>
+      ) : (
+        <circle cx={sx} cy={sy} r="4.5" fill="#f5a524" fillOpacity="0.35" stroke="#f5a524" strokeOpacity="0.7" strokeWidth="1.2" />
+      )}
     </svg>
   );
 }
@@ -129,6 +169,24 @@ export function SunMoon({ s }: { s: SunState }) {
         </div>
       )}
 
+      {/* Sunrise and sunset, the two times people look for first */}
+      <div className="grid grid-cols-2 gap-px border-t border-border bg-border">
+        {(
+          [
+            ["up", "Sunrise", s.rise],
+            ["down", "Sunset", s.set],
+          ] as const
+        ).map(([dir, label, t]) => (
+          <div key={dir} className="flex items-center gap-3 bg-[var(--surface)] px-4 py-3 sm:px-5">
+            <SunHorizonIcon dir={dir} className="size-11 text-foreground" />
+            <div>
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className="text-lg font-semibold tracking-tight tabular-nums">{t != null ? formatClock(t) : "—"}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <dl className="grid grid-cols-2 gap-px border-y border-border bg-border">
         <Stat
           label="Daylight"
@@ -151,12 +209,18 @@ export function SunMoon({ s }: { s: SunState }) {
       </dl>
 
       <div className="flex items-center gap-4 px-4 py-4 sm:px-5">
-        <span className="relative grid size-14 shrink-0 place-items-center rounded-full border border-border bg-slate-900 dark:bg-indigo-400/5">
-          <MoonGlyph fraction={s.moon.fraction} className="size-10" />
+        {/* The moon as it looks tonight, on a night-sky disc in both themes */}
+        <span className="relative grid size-20 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_50%_40%,#1a2142,#060912_75%)] shadow-inner ring-1 ring-black/10 dark:ring-white/10">
+          <MoonGlyph fraction={s.moon.fraction} className="size-16 drop-shadow-[0_0_12px_rgba(226,232,255,0.35)]" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-medium">{s.moon.name}</p>
           <p className="text-xs text-muted-foreground">{Math.round(s.moon.illumination * 100)}% illuminated</p>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            <span className="whitespace-nowrap" title="Approximate moonrise">Rise ≈ {formatClock(s.moonRise)}</span>
+            <span aria-hidden="true"> · </span>
+            <span className="whitespace-nowrap" title="Approximate moonset">Set ≈ {formatClock(s.moonSet)}</span>
+          </p>
         </div>
         <dl className="shrink-0 text-end text-xs text-muted-foreground">
           <div>

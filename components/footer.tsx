@@ -24,12 +24,18 @@ export function Footer() {
           No accounts, no tracking. Results stay with you.
         </p>
 
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <Link href="/privacy" className="-mx-1 rounded px-1 py-1 underline-offset-4 transition-colors hover:text-foreground hover:underline">
             Privacy
           </Link>
           <span>
             © {new Date().getFullYear()} {siteConfig.brand}
+          </span>
+          <span aria-hidden="true" className="text-border max-sm:hidden">
+            |
+          </span>
+          <span>
+            Made by <span className="font-semibold text-foreground">{siteConfig.author}</span>
           </span>
         </div>
       </div>

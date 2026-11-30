@@ -14,8 +14,9 @@ import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
-import { WeatherIcon, WeatherIconDefs } from "@/components/weather/weather-icon";
-import { cToF, formatClock, isoMinutes, kmhToMph } from "@/lib/format";
+import { WeatherIconDefs } from "@/components/weather/weather-icon";
+import { cToF, formatClock, isoMinutes, kmhToMph, zonedParts } from "@/lib/format";
+import { useNow } from "@/hooks/use-now";
 import type { LatLon } from "@/hooks/use-queries";
 import type { GeoPlace, WeatherData } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,25 @@ function dayTitle(iso: string | undefined) {
 }
 
 /** Weather + live local time for the detected or searched place, on a sky that matches the real time of day. */
-export default function WeatherCard({ data, isLoading, isError, isFetching, placeLabel, hasLocation, custom, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
+/**
+ * Hourly data from the current hour at the place onwards (re-checked each minute).
+ * Guards against any cached response: the first hour shown is always "now".
+ */
+function useCurrentHours(raw: WeatherData | undefined): WeatherData | undefined {
+  const now = useNow(60_000);
+  return React.useMemo(() => {
+    if (!raw || now === null) return raw;
+    const p = zonedParts(new Date(now), raw.timezone);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const hourKey = `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}`;
+    const i = raw.hourly.findIndex((h) => h.time.slice(0, 13) >= hourKey);
+    if (i <= 0) return raw;
+    return { ...raw, hourly: raw.hourly.slice(i), nowcast: (raw.nowcast ?? []).filter((q) => q.time.slice(0, 13) >= hourKey) };
+  }, [raw, now]);
+}
+
+export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
+  const data = useCurrentHours(raw);
   const s = useSunState(data);
 
   const fmt = React.useMemo<UnitFormat>(
@@ -167,9 +186,9 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
             {/* Now: the one card with the live sky */}
             <div
               className="relative isolate flex min-h-[26rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-5 lg:row-span-2"
-              style={{ background: `linear-gradient(155deg, ${c1} 0%, ${c2} 55%, ${c3} 100%)` }}
+              style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
-              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.night} moon={s.moon.fraction} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
+              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-1.5 text-sm font-medium text-white/90">
                 {custom ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" title={placeLabel}>{placeLabel}</span>
@@ -178,10 +197,8 @@ export default function WeatherCard({ data, isLoading, isError, isFetching, plac
                 </Chip>
               </p>
               <div className="relative z-10 mt-4">
-                <div className="flex items-start text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">
-                  {t(c.temp)}
-                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-mt-1 ms-2 size-16 drop-shadow-[0_6px_16px_rgba(0,0,0,0.18)] sm:size-20" />
-                </div>
+                {/* The live sky behind already shows the conditions, so no separate icon here. */}
+                <div className="text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">{t(c.temp)}</div>
                 <p className="mt-2 text-lg font-semibold">{c.label ?? desc.label}</p>
                 <p className="text-sm text-white/80">
                   Feels like {t(c.feelsLike)} · H {t(s.today?.max ?? c.temp)} · L {t(s.today?.min ?? c.temp)}

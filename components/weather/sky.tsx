@@ -28,9 +28,10 @@ const rnd = (i: number, salt: number) => {
 const arc = (f: number, height = 1) => cssVars({ "--f": f.toFixed(3), "--s": (Math.sin(Math.PI * f) * height).toFixed(3) });
 
 /** Mix two hex colours (t = 0 → a, 1 → b). */
-const mix = (a: string, b: string, t: number) => {
+const mix = (a: string, b: string, t: number, hex = false) => {
   const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t)).join(",")})`;
+  const c = [0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t));
+  return hex ? `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}` : `rgb(${c.join(",")})`;
 };
 
 /**
@@ -65,22 +66,97 @@ function SunDisc({ elevation, veiled }: { elevation: number; veiled: boolean }) 
   );
 }
 const ARC_POS =
-  "left-[calc(60%+var(--f)*32%)] top-[calc(58%-var(--s)*22%)] sm:left-[calc(36%+var(--f)*34%)] sm:top-[calc(88%-var(--s)*50%)]";
+  "left-[calc(60%+var(--f)*32%)] top-[calc(58%-var(--s)*22%)] sm:left-[calc(57%+var(--f)*35%)] sm:top-[calc(82%-var(--s)*56%)]";
 
 /* ------------------------------------------------------------------ */
 /* Moon                                                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Near-side lunar seas (maria), as [x, y, rx, ry, rotation] in units of the radius.
+ * Positions follow the real Moon as seen from the northern hemisphere, so the face looks familiar.
+ */
+const MARIA: [number, number, number, number, number][] = [
+  [-0.52, 0.02, 0.3, 0.52, 12], // Oceanus Procellarum
+  [-0.26, -0.4, 0.29, 0.25, -10], // Imbrium
+  [0.17, -0.38, 0.17, 0.16, 0], // Serenitatis
+  [0.33, -0.08, 0.21, 0.17, 20], // Tranquillitatis
+  [0.69, -0.3, 0.11, 0.09, 0], // Crisium
+  [0.55, 0.16, 0.12, 0.18, -15], // Fecunditatis
+  [0.3, 0.32, 0.12, 0.1, 0], // Nectaris
+  [-0.15, 0.42, 0.19, 0.13, 10], // Nubium
+  [-0.49, 0.43, 0.1, 0.1, 0], // Humorum
+  [-0.04, -0.72, 0.42, 0.06, -4], // Frigoris
+  [0.0, 0.08, 0.09, 0.07, 0], // Vaporum / Sinus Medii
+];
+/** Bright young craters: [x, y, r]. Tycho (south) and Copernicus stand out at full moon. */
+const CRATERS: [number, number, number][] = [
+  [-0.12, 0.72, 0.06],
+  [-0.38, -0.08, 0.05],
+  [-0.62, -0.14, 0.035],
+  [0.08, 0.62, 0.04],
+  [0.45, 0.58, 0.035],
+  [-0.3, 0.65, 0.03],
+  [0.62, -0.02, 0.03],
+];
+
+/**
+ * The Moon at its real phase: textured face, limb darkening, a soft terminator and faint
+ * earthshine on the dark side. `fraction` is the phase 0..1 (0 new, 0.5 full); waxing is lit on the right.
+ */
 export function MoonGlyph({ fraction, className }: { fraction: number; className?: string }) {
+  const id = useSvgId("mn");
   const r = 10;
   const k = Math.cos(2 * Math.PI * fraction);
   const waxing = fraction < 0.5;
   const inner = waxing ? (k > 0 ? 0 : 1) : k > 0 ? 1 : 0;
-  const d = `M0 ${-r} A${r} ${r} 0 0 ${waxing ? 1 : 0} 0 ${r} A${Math.abs(k) * r} ${r} 0 0 ${inner} 0 ${-r}Z`;
+  const lit = `M0 ${-r} A${r} ${r} 0 0 ${waxing ? 1 : 0} 0 ${r} A${Math.abs(k) * r} ${r} 0 0 ${inner} 0 ${-r}Z`;
+  const face = (
+    <>
+      <circle r={r} fill={`url(#${id}h)`} />
+      <g fill="#868892" filter={`url(#${id}s)`} opacity="0.55">
+        {MARIA.map(([x, y, rx, ry, rot], i) => (
+          <ellipse key={i} cx={x * r} cy={y * r} rx={rx * r} ry={ry * r} transform={`rotate(${rot} ${x * r} ${y * r})`} />
+        ))}
+      </g>
+      <g>
+        {CRATERS.map(([x, y, cr], i) => (
+          <circle key={i} cx={x * r} cy={y * r} r={cr * r} fill="#fbfaf5" opacity={i === 0 ? 0.9 : 0.55} />
+        ))}
+      </g>
+      {/* Limb darkening */}
+      <circle r={r} fill={`url(#${id}l)`} />
+    </>
+  );
   return (
     <svg viewBox="-12 -12 24 24" className={className} aria-hidden="true">
-      <circle r={r} fill="#c7d2fe" fillOpacity="0.18" />
-      <path d={d} fill="#e8edff" />
+      <defs>
+        <radialGradient id={`${id}h`} cx="0.42" cy="0.4" r="0.7">
+          <stop offset="0" stopColor="#fdfbf4" />
+          <stop offset="1" stopColor="#e6e1d5" />
+        </radialGradient>
+        <radialGradient id={`${id}l`}>
+          <stop offset="0.6" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.24" />
+        </radialGradient>
+        <filter id={`${id}s`} x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="0.25" />
+        </filter>
+        <filter id={`${id}t`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.45" />
+        </filter>
+        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24">
+          <path d={lit} fill="#fff" filter={`url(#${id}t)`} />
+        </mask>
+        <clipPath id={`${id}c`}>
+          <circle r={r} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${id}c)`}>
+        {/* Earthshine: the dark side, faintly visible */}
+        <g opacity="0.16">{face}</g>
+        <g mask={`url(#${id}m)`}>{face}</g>
+      </g>
     </svg>
   );
 }
@@ -115,15 +191,51 @@ function Cloud({ shape, tone, gid, style, className }: { shape: number; tone: To
   const left = Math.min(...xs.map((p) => p[0]));
   const right = Math.max(...xs.map((p) => p[1]));
   return (
-    <svg viewBox="0 0 200 100" className={className} style={style} aria-hidden="true">
-      <g fill={`url(#${gid}-${tone})`}>
-        {puffs.map(([x, y, r], i) => (
-          <circle key={i} cx={x} cy={y} r={r} />
-        ))}
-        <rect x={left + 8} y={62} width={right - left - 16} height={24} rx={12} />
+    <svg viewBox="0 0 200 100" className={className} style={style} aria-hidden="true" overflow="visible">
+      {/* Torn, fluffy edges: the shape is warped by noise, then softened. */}
+      <g filter={`url(#${gid}-fluff)`}>
+        <g fill={`url(#${gid}-${tone})`}>
+          {puffs.map(([x, y, r], i) => (
+            <circle key={i} cx={x} cy={y} r={r} />
+          ))}
+          <rect x={left + 8} y={62} width={right - left - 16} height={24} rx={12} />
+        </g>
+        {/* Shaded, flatter base and a sunlit crown */}
+        <ellipse cx={(left + right) / 2} cy={80} rx={(right - left) / 2 - 8} ry={9} fill={shade} opacity={0.6} />
+        <ellipse cx={puffs[1][0] - 6} cy={puffs[1][1] - puffs[1][2] * 0.45} rx={puffs[1][2] * 0.7} ry={puffs[1][2] * 0.32} fill="#fff" opacity={tone === "storm" ? 0.08 : 0.35} />
       </g>
-      {/* shaded underside */}
-      <ellipse cx={(left + right) / 2} cy={84} rx={(right - left) / 2 - 6} ry={8} fill={shade} opacity={0.55} />
+    </svg>
+  );
+}
+
+/** Hex "#rrggbb" → "r g b" in 0..1, for an feColorMatrix row. */
+const rgb01 = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
+
+/**
+ * A full-width layer of cloud texture: fractal noise turned into a lit cloud colour over
+ * a shaded base, thick at the top of the card and thinning towards the horizon.
+ * Static, so the browser rasterises it once.
+ */
+function CloudDeck({ gid, lit, base, dense }: { gid: string; lit: string; base: string; dense: number }) {
+  const [lr, lg, lb] = rgb01(lit);
+  const [br, bg, bb] = rgb01(base);
+  // Alpha from the noise: more contrast and coverage when `dense`.
+  const a = (k: number, o: number) => `${(k * (0.7 + dense * 0.6)).toFixed(2)} 0 0 0 ${(o + dense * 0.25).toFixed(2)}`;
+  return (
+    <svg className="absolute inset-x-0 top-0 h-[78%] w-full" aria-hidden="true" style={{ maskImage: "linear-gradient(to bottom, #000 35%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, #000 35%, transparent)" }}>
+      <defs>
+        <filter id={`${gid}-deck-base`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.004 0.011" numOctaves="3" seed="11" />
+          <feColorMatrix type="matrix" values={`0 0 0 0 ${br} 0 0 0 0 ${bg} 0 0 0 0 ${bb} ${a(2.2, -0.55)}`} />
+        </filter>
+        <filter id={`${gid}-deck-lit`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.009 0.022" numOctaves="5" seed="4" />
+          <feColorMatrix type="matrix" values={`0 0 0 0 ${lr} 0 0 0 0 ${lg} 0 0 0 0 ${lb} ${a(2.8, -1.05)}`} />
+          <feGaussianBlur stdDeviation="0.6" />
+        </filter>
+      </defs>
+      <rect width="100%" height="100%" filter={`url(#${gid}-deck-base)`} />
+      <rect width="100%" height="100%" filter={`url(#${gid}-deck-lit)`} />
     </svg>
   );
 }
@@ -137,7 +249,7 @@ interface SkyProps {
   part: DayPart;
   /** 0..1 sun progress from sunrise to sunset (null when it's down). */
   sun: number | null;
-  /** 0..1 progress through the night (null during the day). */
+  /** 0..1 progress of the moon from moonrise to moonset (null while it is down). */
   night: number | null;
   /** Moon phase 0..1. */
   moon: number;
@@ -167,7 +279,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
 
   // Cloud field from the real cloud cover.
   const count =
-    kind === "clear" ? (cover >= 25 ? 2 : cover >= 10 ? 1 : 0) : kind === "partly" ? Math.min(5, Math.max(2, Math.round(cover / 18))) : kind === "fog" ? 0 : 9;
+    kind === "clear" ? (cover >= 25 ? 2 : cover >= 10 ? 1 : 0) : kind === "partly" ? Math.min(5, Math.max(2, Math.round(cover / 18))) : kind === "fog" ? 0 : 6;
   const tone: Tone =
     kind === "storm" ? "storm" : part === "night" ? "night" : wet || kind === "snow" ? "rain" : kind === "cloud" ? "grey" : part === "day" ? "white" : "golden";
   const clouds = Array.from({ length: count }, (_, i) => {
@@ -201,6 +313,11 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
               <stop offset="100%" stopColor={TONE[t][1]} />
             </linearGradient>
           ))}
+          <filter id={`${gid}-fluff`} x="-15%" y="-25%" width="130%" height="150%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" result="d" />
+            <feGaussianBlur in="d" stdDeviation="1.4" />
+          </filter>
         </defs>
       </svg>
 
@@ -236,22 +353,15 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
           </div>
         ) : null}
         {night != null && bodyOpacity > 0 ? (
-          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-20 ${ARC_POS}`} style={{ ...arc(night, arcHeight * 0.85), opacity: bodyOpacity }}>
+          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-20 ${ARC_POS}`} style={{ ...arc(night, arcHeight * 0.85), opacity: bodyOpacity * (part === "day" ? 0.55 : part === "night" ? 1 : 0.8) }}>
             <div className="absolute -inset-6 rounded-full bg-indigo-200/15 blur-2xl" />
             <MoonGlyph fraction={moon} className="relative size-full drop-shadow-[0_0_24px_rgba(199,210,254,0.55)]" />
           </div>
         ) : null}
       </div>
 
-      {/* Overcast ceiling: a soft deck behind the individual clouds */}
-      {overcast ? (
-        <div
-          className="absolute inset-x-0 top-0 h-80 sm:h-96"
-          style={{
-            background: `linear-gradient(to bottom, ${TONE[tone][1]}${kind === "storm" ? "f0" : "b0"}, ${TONE[tone][1]}00)`,
-          }}
-        />
-      ) : null}
+      {/* Overcast: a textured cloud deck (stratocumulus) behind the individual clouds */}
+      {overcast || kind === "fog" ? <CloudDeck gid={gid} lit={mix(TONE[tone][0], TONE[tone][1], 0.45, true)} base={TONE[tone][1]} dense={kind === "storm" || wet ? 1 : kind === "fog" ? 0.55 : 0.8} /> : null}
 
       {/* Cloud field: back layer, then front layer */}
       <div className="absolute inset-x-0 top-0 h-72 sm:h-80">
@@ -259,7 +369,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
           .filter((c) => !c.front)
           .concat(clouds.filter((c) => c.front))
           .map((c, i) => (
-            <Cloud key={i} gid={gid} shape={c.shape} tone={tone} style={c.style} className={`absolute ${i % 2 ? "drift-b" : "drift-a"}`} />
+            <Cloud key={i} gid={gid} shape={c.shape} tone={tone} style={c.style} className={`absolute will-change-transform ${i % 2 ? "drift-b" : "drift-a"}`} />
           ))}
       </div>
 
@@ -320,7 +430,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
 
       {/* Scrim keeps white text readable on any sky */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
-      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/20 to-transparent" />
+      <div className={`absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b ${overcast || kind === "fog" ? "from-black/35 via-black/15" : "from-black/20 via-black/5"} to-transparent`} />
     </div>
   );
 });
