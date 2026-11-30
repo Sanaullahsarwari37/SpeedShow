@@ -48,13 +48,16 @@ const MEASUREMENTS = [
   { type: "download" as const, bytes: 1e7, count: 4 },
   { type: "download" as const, bytes: 2.5e7, count: 3 },
   { type: "download" as const, bytes: 1e8, count: 2 },
+  // Only reached when 100 MB took under a second (≈ 800 Mbps+): lets gigabit and multi-gig lines
+  // finish ramping up, as Cloudflare's own test does, instead of stopping short and reading low.
+  { type: "download" as const, bytes: 2.5e8, count: 2 },
   // Idle ping on the now-quiet line, before upload.
   { type: "latency" as const, numPackets: 20 },
   { type: "upload" as const, bytes: 1e5, count: 5 },
   { type: "upload" as const, bytes: 1e6, count: 4 },
   { type: "upload" as const, bytes: 1e7, count: 3 },
   { type: "upload" as const, bytes: 2.5e7, count: 2 },
-  { type: "upload" as const, bytes: 5e7, count: 2 },
+  { type: "upload" as const, bytes: 5e7, count: 3 },
 ];
 
 /** Cloudflare data-centre codes → city, for the most common edges. */

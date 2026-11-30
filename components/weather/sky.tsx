@@ -21,9 +21,7 @@ const rnd = (i: number, salt: number) => {
 };
 
 /**
- * Sky-arc position (0 = east horizon, 1 = west horizon), kept inside the empty part
- * of the card so the sun and moon never sit behind the temperature or the clock:
- * right of the temperature on phones, the middle band between hero and clock from `sm`.
+ * Sky-arc position (0 = east horizon, 1 = west horizon) as CSS variables for ARC_POS.
  */
 const arc = (f: number, height = 1) => cssVars({ "--f": f.toFixed(3), "--s": (Math.sin(Math.PI * f) * height).toFixed(3) });
 
@@ -65,8 +63,11 @@ function SunDisc({ elevation, veiled }: { elevation: number; veiled: boolean }) 
     </>
   );
 }
-const ARC_POS =
-  "left-[calc(60%+var(--f)*32%)] top-[calc(58%-var(--s)*22%)] sm:left-[calc(57%+var(--f)*35%)] sm:top-[calc(82%-var(--s)*56%)]";
+/**
+ * The arc lives in the open sky at the upper right: its horizon sits above the condition text and
+ * the rain outlook, so a rising or setting sun / moon never ends up behind any of the card's text.
+ */
+const ARC_POS = "left-[calc(62%+var(--f)*30%)] top-[calc(48%-var(--s)*36%)]";
 
 /* ------------------------------------------------------------------ */
 /* Moon                                                                */

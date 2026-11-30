@@ -209,6 +209,12 @@ export function SpeedTest() {
                 <p>{state.error}</p>
               </div>
             ) : null}
+            {phase === "done" && state.warning ? (
+              <p role="status" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                {state.warning}
+              </p>
+            ) : null}
           </div>
           {/* Screen readers hear each stage once and the final result, not every live figure. */}
           <p className="sr-only" aria-live="polite">

@@ -17,6 +17,8 @@ export interface TestState extends SpeedMetrics {
   bytes: number;
   server: string | null;
   error: string | null;
+  /** Set when something during the run may have skewed the result (e.g. the tab went to the background). */
+  warning: string | null;
   result: SpeedResult | null;
 }
 
@@ -34,8 +36,12 @@ const EMPTY: TestState = {
   loadedUp: null,
   server: null,
   error: null,
+  warning: null,
   result: null,
 };
+
+const BACKGROUND_WARNING =
+  "This tab was in the background during the test. Browsers slow background tabs down, so the result may read low. Keep the tab open and test again for an accurate figure.";
 
 interface Options {
   onComplete?: (r: SpeedResult) => void;
@@ -56,6 +62,13 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setState({ ...EMPTY, phase: "download", running: true });
+
+    // Browsers throttle hidden tabs (timers, network scheduling): note it so a low result is explained.
+    let backgrounded = document.hidden;
+    const onVisibility = () => {
+      if (document.hidden) backgrounded = true;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     try {
       let gotData = false;
@@ -79,7 +92,7 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
         r = await attempt();
       }
       const result: SpeedResult = { id: uid(), at: Date.now(), ...r, ...cbRef.current.getMeta?.() };
-      setState((s) => ({ ...s, ...r, phase: "done", running: false, live: r.download ?? 0, liveLoaded: null, result }));
+      setState((s) => ({ ...s, ...r, phase: "done", running: false, live: r.download ?? 0, liveLoaded: null, result, warning: backgrounded ? BACKGROUND_WARNING : null }));
       cbRef.current.onComplete?.(result);
     } catch (e) {
       if (ctrl.signal.aborted || isAbort(e)) return;
@@ -90,6 +103,7 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
         error: e instanceof Error ? e.message : "The speed test failed. Test again.",
       }));
     } finally {
+      document.removeEventListener("visibilitychange", onVisibility);
       if (ctrlRef.current === ctrl) ctrlRef.current = null;
     }
   }, []);
