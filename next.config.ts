@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // App icons rarely change: let browsers and CDNs keep them for a week.
       { source: "/pwa-icon/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+      { source: "/weather-icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
     ];
   },
 };

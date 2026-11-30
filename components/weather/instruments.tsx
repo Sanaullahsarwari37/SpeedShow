@@ -1,15 +1,18 @@
 import * as React from "react";
-import { Activity, Cloud, Droplets, Eye, Gauge, Leaf, Navigation, Sun, Umbrella, type LucideIcon } from "lucide-react";
+import { Activity, Navigation } from "lucide-react";
 
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import type { SunState } from "@/components/weather/use-sun";
+import { MeteoIcon } from "@/components/weather/weather-icon";
 import { windDirection } from "@/lib/format";
 import type { WeatherData } from "@/lib/types";
 import { aqiLevel, uvLevel, visibilityLabel } from "@/lib/weather";
 
 /* ---------------- dials ---------------- */
 
-function Ring({ value, max = 100, color = "#0ea5e9", icon: Icon, iconClass }: { value: number; max?: number; color?: string; icon?: LucideIcon; iconClass?: string }) {
+const GLYPH = "size-9 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.25)]";
+
+function Ring({ value, max = 100, color = "#0ea5e9", icon }: { value: number; max?: number; color?: string; icon?: string }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
@@ -18,15 +21,15 @@ function Ring({ value, max = 100, color = "#0ea5e9", icon: Icon, iconClass }: { 
         <circle cx="20" cy="20" r={r} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="4" />
         <circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(Math.min(max, Math.max(0, value)) / max) * c} ${c}`} />
       </svg>
-      {Icon ? <Icon className={`size-4 ${iconClass ?? ""}`} aria-hidden="true" /> : null}
+      {icon ? <MeteoIcon name={icon} className="size-8 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.25)]" /> : null}
     </div>
   );
 }
 
-function Disc({ icon: Icon, iconClass, children }: { icon: LucideIcon; iconClass: string; children?: React.ReactNode }) {
+function Disc({ icon, children }: { icon: string; children?: React.ReactNode }) {
   return (
     <div className="relative grid size-12 shrink-0 place-items-center rounded-full border border-border">
-      <Icon className={`size-5 ${iconClass}`} aria-hidden="true" />
+      <MeteoIcon name={icon} animated className={GLYPH} />
       {children}
     </div>
   );
@@ -66,7 +69,7 @@ export function Instruments({ data, sun, t, wind }: { data: WeatherData; sun: Su
   const rainMm = next.reduce((t, h) => t + h.precip, 0);
   const uvPeak = sun.today?.uvMax ?? null;
   const items = [
-    { label: "Humidity", dial: <Ring value={c.humidity} icon={Droplets} iconClass="text-sky-500 dark:text-sky-200" />, value: `${Math.round(c.humidity)}%`, note: c.dewPoint != null ? `Dew point ${t(c.dewPoint)}` : undefined },
+    { label: "Humidity", dial: <Ring value={c.humidity} icon="humidity" />, value: `${Math.round(c.humidity)}%`, note: c.dewPoint != null ? `Dew point ${t(c.dewPoint)}` : undefined },
     {
       label: "Wind",
       dial: (
@@ -80,28 +83,28 @@ export function Instruments({ data, sun, t, wind }: { data: WeatherData; sun: Su
     },
     {
       label: "Rain, next 12 h",
-      dial: <Ring value={rain} icon={Umbrella} iconClass="text-sky-500 dark:text-sky-200" />,
+      dial: <Ring value={rain} icon="umbrella" />,
       value: `${Math.round(rain)}%`,
       note: rainMm >= 0.1 ? `${rainMm.toFixed(1)} mm expected` : rain >= 20 ? "Only light showers" : "No rain expected",
     },
     {
       label: "UV index",
-      dial: <Ring value={c.uv ?? 0} max={11} color={scaleColor(c.uv ?? 0, UV_STOPS)} icon={Sun} iconClass="text-amber-500 dark:text-amber-200" />,
+      dial: <Ring value={c.uv ?? 0} max={11} color={scaleColor(c.uv ?? 0, UV_STOPS)} icon="uv-index" />,
       value: c.uv != null ? Math.round(c.uv) : "—",
       note: c.uv != null ? `${uvLevel(c.uv)}${uvPeak != null && uvPeak > c.uv + 0.5 ? ` · peak ${Math.round(uvPeak)}` : ""}` : undefined,
     },
     {
       label: "Air quality",
-      dial: <Ring value={data.air?.usAqi ?? 0} max={300} color={scaleColor(data.air?.usAqi ?? 0, AQI_STOPS)} icon={Leaf} iconClass="text-emerald-500 dark:text-emerald-200" />,
+      dial: <Ring value={data.air?.usAqi ?? 0} max={300} color={scaleColor(data.air?.usAqi ?? 0, AQI_STOPS)} icon="smoke-particles" />,
       // The US AQI scale ends at 500; dust events can push model values far past it.
       value: data.air ? `${data.air.usAqi > 500 ? "500+" : Math.round(data.air.usAqi)} AQI` : "—",
       note: data.air ? (data.air.usAqi > 500 ? "Hazardous, off the scale" : aqiLevel(data.air.usAqi)) : "Not available",
     },
-    { label: "Cloud cover", dial: <Ring value={c.cloudCover} color="#94a3b8" icon={Cloud} iconClass="text-slate-500 dark:text-slate-200" />, value: `${Math.round(c.cloudCover)}%`, note: c.cloudCover >= 85 ? "Overcast" : c.cloudCover >= 50 ? "Mostly cloudy" : c.cloudCover >= 20 ? "Partly cloudy" : "Clear" },
-    { label: "Visibility", dial: <Disc icon={Eye} iconClass="text-sky-500 dark:text-sky-200" />, value: c.visibilityM != null ? visibilityLabel(c.visibilityM) : "—" },
+    { label: "Cloud cover", dial: <Ring value={c.cloudCover} color="#94a3b8" icon="cloudy" />, value: `${Math.round(c.cloudCover)}%`, note: c.cloudCover >= 85 ? "Overcast" : c.cloudCover >= 50 ? "Mostly cloudy" : c.cloudCover >= 20 ? "Partly cloudy" : "Clear" },
+    { label: "Visibility", dial: <Disc icon="mist" />, value: c.visibilityM != null ? visibilityLabel(c.visibilityM) : "—" },
     {
       label: "Pressure",
-      dial: <Disc icon={Gauge} iconClass="text-indigo-500 dark:text-indigo-200" />,
+      dial: <Disc icon="barometer" />,
       value: (
         <>
           {Math.round(c.pressure)}

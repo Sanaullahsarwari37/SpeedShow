@@ -188,7 +188,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           <ol className="relative flex">
             {hours.map((h, i) => (
               <li key={h.time} title={h.label} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
-                <WeatherIcon code={h.code} isDay={h.isDay} className="size-8" />
+                <WeatherIcon code={h.code} isDay={h.isDay} className="-my-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
                 <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
@@ -253,7 +253,7 @@ export function DailyForecast({
               )}
             >
               <span className="font-medium">{dayName(d.date, i)}</span>
-              <WeatherIcon code={d.code} className="size-8" />
+              <WeatherIcon code={d.code} className="-m-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
               <span className={cn("flex items-center gap-0.5 text-[0.7rem] tabular-nums", d.precipProb >= 20 ? "text-sky-600 dark:text-sky-200" : "text-transparent")}>
                 <Droplet className="size-3" aria-hidden="true" />
                 {Math.round(d.precipProb)}%

@@ -14,7 +14,7 @@ import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
-import { WeatherIconDefs } from "@/components/weather/weather-icon";
+import { WeatherIcon, WeatherIconDefs } from "@/components/weather/weather-icon";
 import { cToF, formatClock, isoMinutes, kmhToMph, zonedParts } from "@/lib/format";
 import { useNow } from "@/hooks/use-now";
 import type { LatLon } from "@/hooks/use-queries";
@@ -197,8 +197,10 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 </Chip>
               </p>
               <div className="relative z-10 mt-4">
-                {/* The live sky behind already shows the conditions, so no separate icon here. */}
-                <div className="text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">{t(c.temp)}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">{t(c.temp)}</div>
+                  <WeatherIcon code={c.code} isDay={c.isDay} animated className="-my-4 -me-3 size-28 drop-shadow-[0_6px_18px_rgba(0,0,0,0.25)] sm:size-36" />
+                </div>
                 <p className="mt-2 text-lg font-semibold">{c.label ?? desc.label}</p>
                 <p className="text-sm text-white/80">
                   Feels like {t(c.feelsLike)} · H {t(s.today?.max ?? c.temp)} · L {t(s.today?.min ?? c.temp)}
@@ -245,7 +247,11 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
               OpenStreetMap
             </a>{" "}
-            contributors
+            contributors · Icons:{" "}
+            <a href="https://github.com/basmilius/weather-icons" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              Meteocons
+            </a>{" "}
+            by Bas Milius (MIT)
           </p>
         </>
       )}
