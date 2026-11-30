@@ -9,7 +9,9 @@
  *     server's own processing time (Server-Timing); jitter is the mean change between pings.
  *  2. Download: several parallel streams, counting bytes as they arrive, so the meter moves
  *     within a fraction of a second. The live figure is the rate over the last second.
- *  3. Upload: parallel POSTs with byte-level progress.
+ *  3. Upload: parallel POSTs. Progress events drive the live figure, but the final speed
+ *     counts only bytes the server has confirmed (completed requests), because browsers
+ *     report upload progress when data enters the network buffer, not when it arrives.
  *  Each direction ends as soon as the rate has been steady for 1.5 s (at least 3.5 s, at most
  *  8 s). The final speed is the trimmed mean of the per-second rates (slowest 30 % and
  *  fastest 10 % dropped), which ignores TCP ramp-up and short bursts.
@@ -257,6 +259,9 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     const onOuterAbort = () => ctl.abort();
     signal.addEventListener("abort", onOuterAbort, { once: true });
     const loaded: number[] = [];
+    /** Upload: running total of server-confirmed bytes, with the time each request completed. */
+    const acks: { t: number; bytes: number }[] = [];
+    let acked = 0;
     let liveLoaded: number | null = null;
     let failures = 0;
     let fatal: Error | null = null;
@@ -282,7 +287,8 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     };
 
     const upload = async () => {
-      let size = 1_000_000;
+      // Start small so even a slow line completes several requests within the stage.
+      let size = 128_000;
       while (!ctl.signal.aborted) {
         const started = performance.now();
         const ok = await new Promise<boolean>((resolve) => {
@@ -301,6 +307,8 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           };
           xhr.onload = () => {
             meter.add(size - sent);
+            acked += size;
+            acks.push({ t: meter.elapsed(), bytes: acked });
             done(xhr.status >= 200 && xhr.status < 300);
           };
           xhr.onerror = () => done(false);
@@ -315,7 +323,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         }
         // Next request sized to take about a second at this stream's pace (256 kB … 32 MB).
         const took = Math.max(50, performance.now() - started);
-        size = Math.round(Math.min(32_000_000, Math.max(256_000, (size / took) * 1000)));
+        size = Math.round(Math.min(32_000_000, Math.max(64_000, (size / took) * 1000)));
       }
     };
 
@@ -333,6 +341,14 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           /* a lost probe just means one sample fewer */
         }
       }
+    };
+
+    /** Upload speed from server-confirmed bytes, once enough requests have completed after the ramp-up. */
+    const confirmedRate = (): number | null => {
+      const after = acks.filter((a) => a.t >= 1000);
+      if (after.length < 3) return null;
+      const [first, last] = [after[0], after[after.length - 1]];
+      return last.t > first.t ? ((last.bytes - first.bytes) * 8) / (last.t - first.t) / 1000 : null;
     };
 
     const worker = dir === "download" ? download : upload;
@@ -361,7 +377,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         // Provisional result while it runs (upload ignores the first 1.5 s of socket-buffer burst).
         const ignore = dir === "upload" ? 1500 : 0;
         if (dir === "download") metrics.download = t >= CFG.windowMs ? meter.result(ignore) : null;
-        else metrics.upload = t >= CFG.windowMs ? meter.result(ignore) : null;
+        else metrics.upload = t >= CFG.windowMs ? (confirmedRate() ?? meter.result(ignore)) : null;
         const lm = median(loaded);
         if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
         emit(dir, live, liveLoaded);
