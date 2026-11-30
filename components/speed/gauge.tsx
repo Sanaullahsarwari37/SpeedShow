@@ -10,20 +10,22 @@ import { METRICS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /**
- * Speedometer in the industry-standard layout: a 270° dial whose scale
- * (0 · 1 · 5 · 10 · 20 · 30 · 50 · 75 · 100 · 250 · 500 · 1000 Mbps) gives every step the
- * same angle, so slow and fast lines both get room. Drawn as a real instrument: brushed-metal
- * bezel, dark dial face under glass, a tapered needle with a shadow on a metal hub, the lit arc
- * behind the needle and a digital readout in the open bottom of the dial.
- * Above 1 Gbps the scale switches to a multi-gig range (up to 10 Gbps).
+ * Speedometer on the industry-standard scale (0 · 1 · 5 · 10 · 20 · 30 · 50 · 75 · 100 · 250 ·
+ * 500 · 1000 Mbps, equal angle per step), drawn as an open 240° horseshoe of LED segments:
+ *  - segments light up to the live speed, shading through the stage's colours
+ *  - a slim needle points at the exact value; a peak-hold marker keeps the stage's best
+ *  - the digital readout sits in the opening at the bottom
+ * Above 1 Gbps the scale switches to a multi-gig range (up to 10 Gbps). Uses the theme's
+ * foreground colour, so it reads the same on light and dark cards.
  */
 
 const CX = 200;
-const CY = 200;
-const R = 164; // arc centre line
-const START = 135; // degrees, 0 = east, clockwise
-const SWEEP = 270;
-const NEEDLE = 114;
+const CY = 212;
+const R = 152; // segment ring centre line
+const START = 150; // degrees, 0 = east, clockwise: lower left …
+const SWEEP = 240; // … over the top to lower right
+const SEGMENTS = 55; // 11 scale steps × 5
+const NEEDLE = 112;
 
 const STD = [0, 1, 5, 10, 20, 30, 50, 75, 100, 250, 500, 1000];
 const GIG = [0, 10, 50, 100, 250, 500, 1000, 2500, 5000, 7500, 10000];
@@ -42,24 +44,41 @@ const polar = (r: number, deg: number) => {
   const a = (deg * Math.PI) / 180;
   return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
 };
-const ARC = (() => {
-  const s = polar(R, START);
-  const e = polar(R, START + SWEEP);
-  return `M ${s.x} ${s.y} A ${R} ${R} 0 1 1 ${e.x} ${e.y}`;
-})();
 const scaleLabel = (v: number) => (v >= 1000 ? `${v / 1000}G` : String(v));
 
-/** Major ticks with labels at each scale step, four minor ticks between. */
-function ticks(scale: number[]) {
+/** One LED segment: a short, thick arc piece with a small gap to its neighbours. */
+const SEGMENT_PATHS = Array.from({ length: SEGMENTS }, (_, i) => {
+  const per = SWEEP / SEGMENTS;
+  const a0 = START + i * per + per * 0.14;
+  const a1 = START + (i + 1) * per - per * 0.14;
+  const [ri, ro] = [R - 11, R + 11];
+  const p = [polar(ro, a0), polar(ro, a1), polar(ri, a1), polar(ri, a0)];
+  return {
+    f: (i + 1) / SEGMENTS,
+    mid: (i + 0.5) / SEGMENTS,
+    d: `M ${p[0].x} ${p[0].y} A ${ro} ${ro} 0 0 1 ${p[1].x} ${p[1].y} L ${p[2].x} ${p[2].y} A ${ri} ${ri} 0 0 0 ${p[3].x} ${p[3].y} Z`,
+  };
+});
+
+/** Scale labels outside the ring and fine ticks inside it. */
+function scaleMarks(scale: number[]) {
   const steps = scale.length - 1;
-  const out: { f: number; major: boolean; label?: string }[] = [];
-  for (let i = 0; i <= steps * 5; i++) {
-    const major = i % 5 === 0;
-    out.push({ f: i / (steps * 5), major, label: major ? scaleLabel(scale[i / 5]) : undefined });
-  }
-  return out;
+  return scale.map((v, i) => {
+    const deg = START + (SWEEP * i) / steps;
+    return { label: scaleLabel(v), f: i / steps, l: polar(R + 30, deg), a: polar(R - 18, deg), b: polar(R - 27, deg) };
+  });
 }
-const TICKS = { std: ticks(STD), gig: ticks(GIG) };
+const MARKS = { std: scaleMarks(STD), gig: scaleMarks(GIG) };
+const FINE = Array.from({ length: SEGMENTS + 1 }, (_, i) => {
+  const deg = START + (SWEEP * i) / SEGMENTS;
+  return { a: polar(R - 18, deg), b: polar(R - 22, deg), major: i % 5 === 0 };
+}).filter((t) => !t.major);
+
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a: string, b: string, t: number) => {
+  const [p, q] = [hex(a), hex(b)];
+  return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * t)).join(",")})`;
+};
 
 const IDLE = { from: "#22d3ee", to: "#6366f1", glow: "#6366f1" };
 const ERROR = { from: "#fb7185", to: "#e11d48", glow: "#fb7185" };
@@ -81,11 +100,10 @@ interface Props {
   className?: string;
 }
 
-const needlePath = (len: number) => `M ${CX - 22} ${CY - 4.5} L ${CX + len} ${CY - 1.2} Q ${CX + len + 3} ${CY} ${CX + len} ${CY + 1.2} L ${CX - 22} ${CY + 4.5} Z`;
-
 export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: rateUnit = "bits", className }: Props) {
   const eased = useEased(mbps);
   const s = STYLE[phase];
+  const id = useSvgId("g");
 
   // Multi-gig range once a test passes 1 Gbps; back to the standard dial for the next test.
   const [gig, setGig] = React.useState(false);
@@ -93,122 +111,99 @@ export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: ra
   if (gig && phase === "idle") setGig(false);
   const scale = gig ? GIG : STD;
 
-  const { value, unit } = formatRate(phase === "latency" ? 0 : eased, rateUnit);
-  const fraction = phase === "latency" ? 0 : toFraction(eased, scale);
-  const active = phase === "latency" || phase === "download" || phase === "upload";
+  const measuring = phase === "download" || phase === "upload";
+  const speed = phase === "latency" || phase === "idle" ? 0 : eased;
+  const fraction = toFraction(speed, scale);
+
+  // Peak hold for the current stage (download, then upload).
+  const [peak, setPeak] = React.useState({ phase, value: 0 });
+  if (peak.phase !== phase && phase !== "done") setPeak({ phase, value: 0 });
+  else if (measuring && speed > peak.value) setPeak({ phase, value: speed });
+  const peakF = peak.value > 0 && measuring ? toFraction(peak.value, scale) : 0;
+
+  const { value, unit } = formatRate(speed, rateUnit);
+  const active = phase === "latency" || measuring;
   const angle = START + SWEEP * fraction;
-  const id = useSvgId("g");
+  const pk = polar(R + 15, START + SWEEP * peakF);
 
   return (
     <div className={cn("relative mx-auto aspect-square w-full max-w-84", className)}>
-      <div aria-hidden="true" className="absolute -inset-[3%] rounded-full opacity-40" style={{ background: `radial-gradient(circle, ${s.glow}38 0%, ${s.glow}10 50%, transparent 70%)` }} />
+      <div aria-hidden="true" className="absolute inset-[8%] rounded-full opacity-40 blur-2xl" style={{ background: `radial-gradient(circle, ${s.glow}30 0%, transparent 70%)` }} />
 
-      <svg viewBox="0 0 400 400" className="relative size-full overflow-visible drop-shadow-[0_18px_30px_rgba(0,0,0,0.35)]" aria-hidden="true">
+      <svg viewBox="0 0 400 400" className="relative size-full overflow-visible" aria-hidden="true">
         <defs>
-          <linearGradient id={`${id}a`} x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0%" stopColor={s.from} />
-            <stop offset="100%" stopColor={s.to} />
-          </linearGradient>
-          {/* Brushed-metal bezel, lit from above */}
-          <linearGradient id={`${id}bz`} x1="0" y1="0" x2="0.35" y2="1">
-            <stop offset="0" stopColor="#f8fafc" />
-            <stop offset="0.28" stopColor="#a3adbd" />
-            <stop offset="0.55" stopColor="#4b5565" />
-            <stop offset="0.8" stopColor="#1e2430" />
-            <stop offset="1" stopColor="#5d6676" />
-          </linearGradient>
-          <linearGradient id={`${id}bz2`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0" stopColor="#cbd5e1" />
-            <stop offset="0.5" stopColor="#334155" />
-            <stop offset="1" stopColor="#0f141c" />
-          </linearGradient>
-          <radialGradient id={`${id}face`} cx="50%" cy="45%" r="55%">
-            <stop offset="0" stopColor="#1d2738" />
-            <stop offset="0.7" stopColor="#0d121c" />
-            <stop offset="1" stopColor="#05070c" />
-          </radialGradient>
-          <linearGradient id={`${id}glass`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.13" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id={`${id}n`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#e2e8f0" />
-            <stop offset="45%" stopColor={s.from} />
-            <stop offset="100%" stopColor="#ffffff" />
-          </linearGradient>
-          <radialGradient id={`${id}hub`} cx="38%" cy="32%" r="75%">
-            <stop offset="0" stopColor="#f8fafc" />
-            <stop offset="0.45" stopColor="#94a3b8" />
-            <stop offset="1" stopColor="#1e293b" />
-          </radialGradient>
-          <filter id={`${id}sh`} x="-20%" y="-60%" width="140%" height="220%">
-            <feDropShadow dx="2.5" dy="4" stdDeviation="2.5" floodColor="#000" floodOpacity="0.55" />
+          <filter id={`${id}glow`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="5" />
           </filter>
-          <clipPath id={`${id}fc`}>
-            <circle cx={CX} cy={CY} r={R + 20} />
-          </clipPath>
+          <linearGradient id={`${id}n`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.2" />
+            <stop offset="100%" stopColor={s.glow} />
+          </linearGradient>
         </defs>
 
-        {/* Bezel (outer polished ring, inner chamfer), then the dial face */}
-        <circle cx={CX} cy={CY} r={R + 34} fill={`url(#${id}bz)`} />
-        <circle cx={CX} cy={CY} r={R + 27} fill={`url(#${id}bz2)`} />
-        <circle cx={CX} cy={CY} r={R + 22} fill="#05070b" />
-        <circle cx={CX} cy={CY} r={R + 20} fill={`url(#${id}face)`} />
-        <circle cx={CX} cy={CY} r={R + 18} fill="none" stroke="#000" strokeOpacity="0.55" strokeWidth="5" />
+        {/* Soft glow under the lit segments (static blur, redrawn only as segments light) */}
+        <g filter={`url(#${id}glow)`} opacity="0.55">
+          {SEGMENT_PATHS.map((seg, i) => (seg.f <= fraction + 1e-6 ? <path key={i} d={seg.d} fill={mix(s.from, s.to, seg.mid)} /> : null))}
+        </g>
 
-        {/* Track and the lit arc (a wide faint stroke underneath is its glow) */}
-        <path d={ARC} fill="none" stroke="#fff" strokeOpacity="0.07" strokeWidth="12" />
-        {fraction > 0 ? (
-          <>
-            <path d={ARC} pathLength={1000} fill="none" stroke={`url(#${id}a)`} strokeOpacity="0.28" strokeWidth="26" strokeDasharray={`${fraction * 1000} 1000`} />
-            <path d={ARC} pathLength={1000} fill="none" stroke={`url(#${id}a)`} strokeWidth="12" strokeDasharray={`${fraction * 1000} 1000`} />
-          </>
-        ) : null}
-
-        {/* Scale */}
-        {TICKS[gig ? "gig" : "std"].map((t, i) => {
-          const deg = START + SWEEP * t.f;
-          const lit = fraction > 0 && fraction + 0.001 >= t.f;
-          const a = polar(R - 10, deg);
-          const b = polar(R - (t.major ? 24 : 17), deg);
-          const l = polar(R - 39, deg);
+        {/* LED segments */}
+        {SEGMENT_PATHS.map((seg, i) => {
+          const full = seg.f <= fraction + 1e-6;
+          const partial = !full && seg.f - 1 / SEGMENTS < fraction;
           return (
-            <g key={i}>
-              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={lit ? s.glow : "#e2e8f0"} strokeOpacity={lit ? 1 : t.major ? 0.75 : 0.3} strokeWidth={t.major ? 2.4 : 1.2} strokeLinecap="round" />
-              {t.label ? (
-                <text x={l.x} y={l.y} textAnchor="middle" dominantBaseline="central" fill="#f1f5f9" fillOpacity={lit ? 1 : 0.7} fontSize="13" fontWeight={lit ? 700 : 500} className="font-mono tabular-nums">
-                  {t.label}
-                </text>
-              ) : null}
+            <path
+              key={i}
+              d={seg.d}
+              fill={full || partial ? mix(s.from, s.to, seg.mid) : "currentColor"}
+              fillOpacity={full ? 1 : partial ? 0.35 + ((fraction - (seg.f - 1 / SEGMENTS)) * SEGMENTS) * 0.65 : 0.08}
+            />
+          );
+        })}
+
+        {/* Scale: labels outside, ticks inside */}
+        {MARKS[gig ? "gig" : "std"].map((m) => {
+          const lit = fraction > 0 && fraction + 1e-6 >= m.f;
+          return (
+            <g key={m.label}>
+              <line x1={m.a.x} y1={m.a.y} x2={m.b.x} y2={m.b.y} stroke={lit ? s.glow : "currentColor"} strokeOpacity={lit ? 1 : 0.45} strokeWidth="2" strokeLinecap="round" />
+              <text x={m.l.x} y={m.l.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fillOpacity={lit ? 0.95 : 0.5} fontSize="12" fontWeight={lit ? 700 : 500} className="font-mono tabular-nums">
+                {m.label}
+              </text>
             </g>
           );
         })}
-        <text x={CX} y={CY - 52} textAnchor="middle" fill="#94a3b8" fontSize="10" fontWeight="600" letterSpacing="2.5">
-          {gig ? "MBPS · MULTI-GIG" : "MBPS"}
+        {FINE.map((t, i) => (
+          <line key={i} x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke="currentColor" strokeOpacity="0.2" strokeWidth="1" />
+        ))}
+
+        {/* Peak hold */}
+        {peakF > 0 ? (
+          <g style={{ transform: `rotate(${START + SWEEP * peakF + 90}deg)`, transformOrigin: `${pk.x}px ${pk.y}px`, transformBox: "view-box" }}>
+            <path d={`M ${pk.x} ${pk.y + 4} L ${pk.x - 4.5} ${pk.y - 4} L ${pk.x + 4.5} ${pk.y - 4} Z`} fill="currentColor" fillOpacity="0.85" />
+          </g>
+        ) : null}
+
+        {/* Needle */}
+        <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: `${CX}px ${CY}px`, transformBox: "view-box" }}>
+          <path d={`M ${CX + 14} ${CY - 3} L ${CX + NEEDLE} ${CY - 0.8} L ${CX + NEEDLE} ${CY + 0.8} L ${CX + 14} ${CY + 3} Z`} fill={`url(#${id}n)`} />
+        </g>
+        <circle cx={CX} cy={CY} r="11" fill="none" stroke={s.glow} strokeWidth="2.5" strokeOpacity={active ? 1 : 0.6} />
+        <circle cx={CX} cy={CY} r="4" fill="currentColor" />
+
+        {/* Stage label above the hub */}
+        <text x={CX} y={CY - 44} textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="11" fontWeight="600" letterSpacing="2.5">
+          {s.label.toUpperCase()}
         </text>
-
-        {/* Needle with its shadow, pivoting on a metal hub */}
-        <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: `${CX}px ${CY}px`, transformBox: "view-box" }} filter={`url(#${id}sh)`}>
-          <path d={needlePath(NEEDLE)} fill={`url(#${id}n)`} />
-          <path d={`M ${CX} ${CY - 0.8} L ${CX + NEEDLE - 4} ${CY - 0.4} L ${CX + NEEDLE - 4} ${CY + 0.4} L ${CX} ${CY + 0.8} Z`} fill="#fff" fillOpacity="0.85" />
-        </g>
-        <circle cx={CX} cy={CY} r="17" fill={`url(#${id}hub)`} stroke="#0b0f16" strokeWidth="1.5" />
-        <circle cx={CX} cy={CY} r="6.5" fill={s.glow} fillOpacity={active ? 1 : 0.7} stroke="#0b0f16" strokeOpacity="0.6" />
-
-        {/* Glass: a soft reflection across the top of the dial */}
-        <g clipPath={`url(#${id}fc)`} pointerEvents="none">
-          <ellipse cx={CX - 30} cy={CY - 120} rx="170" ry="95" fill={`url(#${id}glass)`} transform={`rotate(-14 ${CX - 30} ${CY - 120})`} />
-        </g>
       </svg>
 
-      {/* Digital readout in the open bottom of the dial (always light on the dark face); re-keyed per stage. */}
-      <div key={phase} className="swap-in pointer-events-none absolute inset-x-0 top-[63%] flex flex-col items-center text-white" aria-hidden="true">
-        <span className="flex items-center gap-1.5 text-[0.65rem] font-semibold tracking-[0.2em] text-slate-300 uppercase">
+      {/* Digital readout in the opening at the bottom; re-keyed per stage so it glides in on each switch. */}
+      <div key={phase} className="swap-in pointer-events-none absolute inset-x-0 top-[64%] flex flex-col items-center text-foreground" aria-hidden="true">
+        <span className="font-mono text-[2.6rem] leading-none font-semibold tracking-tight tabular-nums sm:text-[3.1rem]">{value}</span>
+        <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
           <span className={cn("size-1.5 rounded-full", active && "animate-pulse")} style={{ background: s.glow }} />
-          {s.label}
+          {unit}
+          {peakF > 0 ? <span className="tabular-nums">· peak {formatRate(peak.value, rateUnit).value}</span> : null}
         </span>
-        <span className="font-mono text-[2.2rem] leading-tight font-semibold tracking-tight tabular-nums [text-shadow:0_0_18px_rgba(255,255,255,0.18)] sm:text-[2.75rem]">{value}</span>
-        <span className="text-xs font-medium tracking-wide text-slate-300">{unit}</span>
       </div>
     </div>
   );
