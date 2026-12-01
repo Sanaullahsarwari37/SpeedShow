@@ -12,9 +12,11 @@
  *  3. Upload: parallel POSTs. Progress events drive the live figure, but the final speed
  *     counts only bytes the server has confirmed (completed requests), because browsers
  *     report upload progress when data enters the network buffer, not when it arrives.
- *  Each direction ends as soon as the rate has been steady for 1.5 s (at least 3.5 s, at most
- *  8 s). The final speed is the trimmed mean of the per-second rates (slowest 30 % and
- *  fastest 10 % dropped), which ignores TCP ramp-up and short bursts.
+ *  Like fast.com, connections are added step by step as the speed climbs (4 -> 6 -> 8 -> 12), and
+ *  each direction runs until the *estimate* itself stops moving (within 2 % for 2.5 s; at least
+ *  5 s, at most 15 s), so slow TCP ramp-up on high-latency lines is never cut short.
+ *  The final speed is the sustained plateau: the mean of the per-second rates between their
+ *  50th and 95th percentiles, which ignores the ramp-up and single bursts.
  *  While data is moving, a small request every 0.5 s measures latency under load (bufferbloat).
  */
 
@@ -54,22 +56,26 @@ const BASE = "https://speed.cloudflare.com";
 const TRACE_URL = `${BASE}/cdn-cgi/trace`;
 
 const CFG = {
-  pings: 6,
-  pingGapMs: 60,
-  downStreams: 4,
-  /** More parallel downloads once the line proves fast (one TCP stream can't fill a gigabit line). */
-  downStreamsFast: 8,
-  upStreams: 4,
-  downBytes: 50_000_000, // per request; streams are cut off when the stage ends
-  minMs: 3500,
-  maxMs: 8000,
+  pings: 10,
+  pingGapMs: 50,
+  /** Parallel streams to start with; more are added as the line proves faster (see `streamsFor`). */
+  startStreams: 4,
+  maxDownStreams: 12,
+  maxUpStreams: 8,
+  downBytes: 100_000_000, // per request; streams are cut off when the stage ends
+  minMs: 5000,
+  maxMs: 15_000,
   windowMs: 1000,
   tickMs: 100,
-  stableMs: 1500,
-  stableTolerance: 0.08,
+  /** The estimate must stay within `stableTolerance` of its latest value for this long. */
+  stableMs: 2500,
+  stableTolerance: 0.02,
   loadedEveryMs: 500,
   stallMs: 15_000,
 } as const;
+
+/** fast.com-style connection scaling: faster lines get more parallel streams. */
+const streamsFor = (mbps: number) => (mbps > 300 ? 12 : mbps > 100 ? 8 : mbps > 25 ? 6 : CFG.startStreams);
 
 
 /** Which Cloudflare data centre serves this visitor (IATA code, e.g. "FRA"); null if unknown. Never throws. */
@@ -106,11 +112,16 @@ const median = (xs: number[]) => {
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-/** Mean after dropping the slowest 30 % and fastest 10 % (ramp-up and bursts). */
-function trimmedMean(xs: number[]) {
+/**
+ * Sustained (plateau) rate: mean of the samples between the 50th and 95th percentiles.
+ * The lower half is mostly TCP ramp-up and the top 5 % short bursts; what is left is the
+ * speed the line holds once it is full, which is what fast.com and Cloudflare report.
+ */
+function plateau(xs: number[]) {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
-  const kept = s.slice(Math.floor(s.length * 0.3), Math.max(Math.floor(s.length * 0.3) + 1, Math.ceil(s.length * 0.9)));
+  const lo = Math.floor(s.length * 0.5);
+  const kept = s.slice(lo, Math.max(lo + 1, Math.ceil(s.length * 0.95)));
   return kept.reduce((t, v) => t + v, 0) / kept.length;
 }
 
@@ -188,17 +199,19 @@ class Meter {
     if (this.marks.length > 200) this.marks.splice(0, this.marks.length - 200);
     return mbps;
   }
-  /** Steady when every per-second rate over the last `stableMs` is within the tolerance of their mean. */
-  steady(): boolean {
+  /** Estimate after each tick, to tell when the result has stopped moving. */
+  private readonly estimates: { t: number; v: number }[] = [];
+  /** Record the current estimate; true once it has stayed within the tolerance of itself for `stableMs`. */
+  settle(v: number | null): boolean {
+    if (v == null || v <= 0) return false;
     const t = this.elapsed();
-    const recent = this.rates.filter((r) => r.t >= t - CFG.stableMs).map((r) => r.mbps);
-    if (recent.length < CFG.stableMs / CFG.tickMs - 1) return false;
-    const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
-    return mean > 0 && recent.every((r) => Math.abs(r - mean) <= mean * CFG.stableTolerance);
+    this.estimates.push({ t, v });
+    if (this.estimates[0].t > t - CFG.stableMs) return false; // not enough history yet
+    return this.estimates.filter((e) => e.t >= t - CFG.stableMs).every((e) => Math.abs(e.v - v) <= v * CFG.stableTolerance);
   }
   result(ignoreBeforeMs = 0): number | null {
     const rates = this.rates.filter((r) => r.t >= ignoreBeforeMs).map((r) => r.mbps);
-    const v = trimmedMean(rates.length >= 3 ? rates : this.rates.map((r) => r.mbps));
+    const v = plateau(rates.length >= 3 ? rates : this.rates.map((r) => r.mbps));
     if (v != null && v > 0) return v;
     const t = this.elapsed();
     return this.total > 0 && t > 0 ? (this.total * 8) / t / 1000 : null;
@@ -362,22 +375,24 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
       }
     };
 
-    /** Upload speed from server-confirmed bytes, once enough requests have completed after the ramp-up. */
+    /** Upload speed from server-confirmed bytes over the later part of the stage (after the ramp-up). */
     const confirmedRate = (): number | null => {
-      const after = acks.filter((a) => a.t >= 1000);
+      const from = Math.max(1500, meter.elapsed() * 0.4);
+      const after = acks.filter((a) => a.t >= from);
       if (after.length < 3) return null;
       const [first, last] = [after[0], after[after.length - 1]];
       return last.t > first.t ? ((last.bytes - first.bytes) * 8) / (last.t - first.t) / 1000 : null;
     };
 
     const worker = dir === "download" ? download : upload;
-    const workers: Promise<void>[] = Array.from({ length: dir === "download" ? CFG.downStreams : CFG.upStreams }, () => worker());
+    const maxStreams = dir === "download" ? CFG.maxDownStreams : CFG.maxUpStreams;
+    let streams: number = CFG.startStreams;
+    const workers: Promise<void>[] = Array.from({ length: streams }, () => worker());
     workers.push(pinger());
 
     try {
       let lastBytes = 0;
       let lastMove = performance.now();
-      let addedStreams = false;
       for (;;) {
         await sleep(CFG.tickMs, signal);
         if (fatal) throw fatal;
@@ -389,18 +404,18 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         } else if (performance.now() - lastMove > CFG.stallMs) {
           throw new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
         }
-        if (dir === "download" && !addedStreams && t > 1500 && live > 150) {
-          addedStreams = true;
-          for (let i = CFG.downStreams; i < CFG.downStreamsFast; i++) workers.push(download());
-        }
+        // Add connections as the line proves faster (one stream can't fill a fast or distant line).
+        const want = Math.min(maxStreams, streamsFor(live));
+        if (t > 1000 && want > streams) for (; streams < want; streams++) workers.push(worker());
         // Provisional result while it runs (upload ignores the first 1.5 s of socket-buffer burst).
         const ignore = dir === "upload" ? 1500 : 0;
-        if (dir === "download") metrics.download = t >= CFG.windowMs ? meter.result(ignore) : null;
-        else metrics.upload = t >= CFG.windowMs ? (confirmedRate() ?? meter.result(ignore)) : null;
+        const estimate = t < CFG.windowMs ? null : dir === "download" ? meter.result(ignore) : (confirmedRate() ?? meter.result(ignore));
+        metrics[dir] = estimate;
         const lm = median(loaded);
         if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
         emit(dir, live, liveLoaded);
-        if (t >= CFG.maxMs || (t >= CFG.minMs && meter.steady())) break;
+        const settled = meter.settle(estimate);
+        if (t >= CFG.maxMs || (t >= CFG.minMs && settled)) break;
       }
       if (meter.total === 0) throw new Error(UNREACHABLE_MESSAGE);
     } finally {

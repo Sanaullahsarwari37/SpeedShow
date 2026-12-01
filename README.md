@@ -17,9 +17,10 @@ Node 20.9+. Set `NEXT_PUBLIC_SITE_URL=https://your-domain.com` in production (ca
 
 ## How the test works
 
-- Engine: the official `@cloudflare/speedtest` library (same as speed.cloudflare.com), loaded on idle so the first test starts instantly. `preconnect` warms the connection.
-- Order (like fast.com): download starts instantly → idle ping on the quiet line → upload. The first tiny download doubles as the connection warm-up; if that very first connection fails, the test retries once quietly. Payloads grow until a request takes ~1 s, so slow lines finish quickly and gigabit lines still saturate.
-- Final bandwidth = 90th percentile of samples; latency = median. Loaded latency is measured during transfers.
+- Engine: own streaming engine (`lib/speedtest.ts`) against Cloudflare's speed-test edge (speed.cloudflare.com), counting bytes as they arrive so the gauge moves immediately.
+- Order: idle ping on the quiet line (10 pings, median; jitter = mean change between pings) → download → upload.
+- Like fast.com, parallel connections are added as the speed climbs (4 → 6 → 8 → 12), and each direction runs until the result itself stops changing (within 2 % for 2.5 s; 5–15 s), so slow ramp-up on distant or high-latency lines is never cut short.
+- Final bandwidth = sustained plateau: mean of the per-second rates between their 50th and 95th percentiles (ramp-up and bursts ignored). Upload counts only server-confirmed bytes. Loaded latency is measured during transfers.
 - Works on any connection, including VPNs and proxies (they just see a short note that results measure the VPN server).
 - Reliability: starts immediately, a 20 s stall watchdog, clean abort, clear error messages, and the Cloudflare edge name (e.g. "Frankfurt (FRA)").
 - Result logging to Cloudflare is disabled.
