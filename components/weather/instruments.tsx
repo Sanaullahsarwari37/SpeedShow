@@ -52,7 +52,7 @@ function Instrument({ dial, label, value, note }: { dial: React.ReactNode; label
     <div className="flex min-w-0 items-center gap-3 bg-[var(--surface)] px-4 py-4 sm:px-5">
       {dial}
       <div className="w-full min-w-0">
-        <dt className="text-xs whitespace-nowrap text-muted-foreground">{label}</dt>
+        <dt className="text-xs break-words text-muted-foreground">{label}</dt>
         <dd className="text-base leading-tight font-semibold tabular-nums">{value}</dd>
         {note ? <dd className="line-clamp-2 text-xs text-muted-foreground" title={note}>{note}</dd> : null}
       </div>
@@ -82,10 +82,10 @@ export function Instruments({ data, sun, t, wind }: { data: WeatherData; sun: Su
       note: `From ${windDirection(c.windDir)}${c.gustKmh ? ` · gusts ${wind(c.gustKmh)}` : ""}`,
     },
     {
-      label: "Rain, next 12 h",
+      label: "Precipitation",
       dial: <Ring value={rain} icon="umbrella" />,
-      value: `${Math.round(rain)}%`,
-      note: rainMm >= 0.1 ? `${rainMm.toFixed(1)} mm expected` : rain >= 20 ? "Only light showers" : "No rain expected",
+      value: next.length ? `${Math.round(rain)}%` : "—",
+      note: next.length ? `Peak % · ${rainMm.toFixed(1)} mm in ${next.length} h` : undefined,
     },
     {
       label: "UV index",

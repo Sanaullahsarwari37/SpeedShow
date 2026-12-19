@@ -246,6 +246,8 @@ function CloudDeck({ gid, lit, base, dense }: { gid: string; lit: string; base: 
 /* ------------------------------------------------------------------ */
 
 interface SkyProps {
+  windKmh: number;
+  direction: number;
   kind: WeatherKind;
   part: DayPart;
   /** 0..1 sun progress from sunrise to sunset (null when it's down). */
@@ -265,8 +267,9 @@ interface SkyProps {
 const STARS = Array.from({ length: 46 }, (_, i) => ({ x: 3 + rnd(i, 1) * 94, y: 3 + rnd(i, 2) * 42, s: rnd(i, 3) > 0.82 ? 2 : 1, d: rnd(i, 4) * 4 }));
 const BOLTS = ["M30 0 L18 34 L28 34 L14 70 L40 26 L29 26 L38 0Z", "M24 0 L12 30 L22 30 L8 62 L34 22 L24 22 L32 0Z"];
 
-export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover, intensity, peak = 60 }: SkyProps) {
+export const Sky = React.memo(function Sky({ windKmh, direction, kind, part, sun, night, moon, cover, intensity, peak = 60 }: SkyProps) {
   const gid = useSvgId("k");
+  const crosswind = -Math.sin(direction * Math.PI / 180) * Math.min(1, windKmh / 35);
   const wet = kind === "rain" || kind === "drizzle";
   const overcast = kind === "cloud" || wet || kind === "storm" || kind === "snow";
 
@@ -294,7 +297,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
         top: `${overcast ? -6 + rnd(i, 14) * 30 : 4 + rnd(i, 14) * 34}%`,
         width: `${w}%`,
         opacity: (front ? 0.95 : 0.75) * (part === "night" ? 0.8 : 1),
-        animationDuration: `${34 + rnd(i, 15) * 30}s`,
+        animationDuration: `${(60 + rnd(i, 15) * 40) / (1 + Math.min(windKmh, 60) / 12)}s`,
         animationDelay: `${-rnd(i, 16) * 30}s`,
       } as React.CSSProperties,
     };
@@ -387,7 +390,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
 
       {/* Rain / drizzle / snow */}
       {precip ? (
-        <div className={`precip ${precip} ${precip === "rain" ? "-skew-x-12" : ""}`}>
+        <div className={`precip ${precip}`} style={{ transform: `skewX(${precip === "rain" ? crosswind * 20 : 0}deg)` }}>
           {Array.from({ length: drops }, (_, i) => (
             <i
               key={i}
@@ -400,7 +403,7 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
                       : kind === "drizzle"
                         ? `${1.2 + rnd(i, 7) * 0.6}s`
                         : `${0.55 + rnd(i, 7) * 0.35 - intensity * 0.15}s`,
-                  "--drift": precip === "snow" ? `${(rnd(i, 8) - 0.5) * 60}px` : "0px",
+                  "--drift": precip === "snow" ? `${crosswind * 90 + (rnd(i, 8) - 0.5) * 35}px` : "0px",
                   ...(precip === "snow"
                     ? { width: `${2 + rnd(i, 9) * 4}px`, height: `${2 + rnd(i, 9) * 4}px`, opacity: 0.6 + rnd(i, 10) * 0.4 }
                     : kind === "drizzle"
@@ -429,7 +432,8 @@ export const Sky = React.memo(function Sky({ kind, part, sun, night, moon, cover
         </>
       ) : null}
 
-      {/* Scrim keeps white text readable on any sky */}
+      {/* Keep the reading legible over bright clouds and fog. */}
+      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/45 via-slate-950/15 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
       <div className={`absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b ${overcast || kind === "fog" ? "from-black/35 via-black/15" : "from-black/20 via-black/5"} to-transparent`} />
     </div>

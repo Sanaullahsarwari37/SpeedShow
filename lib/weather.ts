@@ -116,7 +116,7 @@ export function precipOutlook(hours: WeatherHour[], clock: (iso: string, withMin
     const what = (q: WeatherQuarter) => (describeWeather(q.code).kind === "snow" ? "Snow" : "Rain");
     if (wet(nowcast[0])) {
       const stop = nowcast.findIndex((q) => !wet(q));
-      return stop > 0 ? `${what(nowcast[0])} stopping around ${clock(nowcast[stop].time, true)}` : `${what(nowcast[0])} for at least the next 2 hours`;
+      return stop > 0 ? `${what(nowcast[0])} stopping around ${clock(nowcast[stop].time, true)}` : `${what(nowcast[0])} expected through ${clock(nowcast.at(-1)!.time, true)}`;
     }
     const start = nowcast.findIndex(wet);
     if (start > 0) return `${what(nowcast[start])} starting around ${clock(nowcast[start].time, true)}`;
@@ -130,11 +130,11 @@ export function precipOutlook(hours: WeatherHour[], clock: (iso: string, withMin
     const what = snow(next[0]) ? "Snow" : "Rain";
     return stop > 0 ? `${what} easing around ${clock(next[stop].time)}` : `${what} continuing for the next few hours`;
   }
-  const start = next.findIndex((h) => h.precipProb >= 50);
-  if (start > 0) return `${snow(next[start]) ? "Snow" : "Rain"} likely from ${clock(next[start].time)} (${Math.round(next[start].precipProb)}%)`;
+  const start = next.findIndex((h) => h.precipProb >= 50 || h.precip >= 0.1);
+  if (start >= 0) return `${snow(next[start]) ? "Snow" : "Rain"} possible ${start === 0 ? "this hour" : "around " + clock(next[start].time)}`;
   const maybe = next.findIndex((h) => h.precipProb >= 25);
-  if (maybe > 0) return `Slight chance of rain around ${clock(next[maybe].time)}`;
-  return "No rain expected in the next 12 hours";
+  if (maybe >= 0) return `Slight chance of ${snow(next[maybe]) ? "snow" : "rain"} ${maybe === 0 ? "this hour" : "around " + clock(next[maybe].time)}`;
+  return next.length === 12 ? "Low chance of precipitation over the next 12 hours" : "";
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,7 +216,7 @@ export function buildForecastUrl(lat: number, lon: number, apiKey?: string): str
     daily:
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant,wind_gusts_10m_max,sunshine_duration,precipitation_hours",
     minutely_15: "precipitation,weather_code",
-    forecast_minutely_15: "8",
+    forecast_minutely_15: "12",
     timezone: "auto",
     forecast_days: String(FORECAST_DAYS),
   });
@@ -241,7 +241,9 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Json;
   const c = r.current as Json | undefined;
-  if (!c || typeof c.temperature_2m !== "number") return null;
+  if (!c || !s(c.time) || !s(r.timezone)) return null;
+  const required = ["temperature_2m", "weather_code", "relative_humidity_2m", "wind_speed_10m", "wind_direction_10m", "pressure_msl", "cloud_cover", "is_day"];
+  if (required.some((key) => nOrNull(c[key]) === null)) return null;
 
   const h = (r.hourly ?? {}) as Json;
   const col = (key: string) => arr(h[key]);
@@ -252,6 +254,7 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
   const hourly: WeatherHour[] = [];
   // Every remaining hour of the forecast, so any day can be charted.
   for (let i = nowIdx; i < hTime.length; i++) {
+    if (!s(hTime[i]) || nOrNull(col("temperature_2m")[i]) === null || nOrNull(col("weather_code")[i]) === null) continue;
     hourly.push({
       time: s(hTime[i]),
       temp: rd(n(col("temperature_2m")[i])),
@@ -288,11 +291,12 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
 
   const m = (r.minutely_15 ?? {}) as Json;
   const mTime = arr(m.time);
-  const nowcast: WeatherQuarter[] = mTime.map((t, i) => ({
-    time: s(t),
-    precip: rd(n(arr(m.precipitation)[i]), 2),
-    code: n(arr(m.weather_code)[i]),
-  }));
+  const nowcast: WeatherQuarter[] = [];
+  for (const [i, time] of mTime.entries()) {
+    const amount = nOrNull(arr(m.precipitation)[i]);
+    if (!s(time) || amount === null) continue;
+    nowcast.push({ time: s(time), precip: rd(amount, 2), code: n(arr(m.weather_code)[i], n(c.weather_code)) });
+  }
 
   return {
     latitude: lat,
@@ -323,4 +327,21 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
     air,
     updatedAt: new Date().toISOString(),
   };
+}
+
+/** All forecast timestamps are wall-clock times in the selected place. */
+export function forecastWindow(raw: WeatherData, localTime: string): WeatherData {
+  const date = localTime.slice(0, 10);
+  const hour = localTime.slice(0, 13);
+  const hourly = raw.hourly.filter((h) => h.time.slice(0, 13) >= hour);
+  const daily = raw.daily.filter((d) => d.date >= date);
+  // Quarter-hour amounts end at their timestamp. Only show upcoming intervals.
+  const end = Date.parse(localTime + "Z") + 2 * 3600_000;
+  const nowcast = raw.nowcast.filter((q) => q.time > localTime && Date.parse(q.time + "Z") <= end);
+  const c = raw.current;
+  if (hourly[0]?.time.startsWith(hour) && c.time.startsWith(hour)) {
+    hourly[0] = { ...hourly[0], temp: c.temp, code: c.code, isDay: c.isDay, windKmh: c.windKmh, windDir: c.windDir, humidity: c.humidity };
+  }
+  const age = Date.parse(localTime + "Z") - Date.parse(c.time + "Z");
+  return { ...raw, hourly, daily, nowcast, stale: raw.stale || age > 30 * 60_000 };
 }

@@ -2,41 +2,18 @@
 
 import * as React from "react";
 
-import { Gauge, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 
 import { Chip, LiveDot } from "@/components/ui/primitives";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import type { TestState } from "@/hooks/use-speed-test";
-import { formatMs, formatRate, type RateUnit } from "@/lib/format";
+import { formatMs, type RateUnit } from "@/lib/format";
 import { bufferbloatGrade } from "@/lib/rating";
 import { METRICS, type MetricKey } from "@/lib/theme";
 import { cn, cssVars } from "@/lib/utils";
 
 const LABEL = "flex items-center gap-1.5 text-xs font-medium text-muted-foreground";
-
-function Big({ metric, value, unit, note, active }: { metric: MetricKey; value: string; unit: string; note?: string; active: boolean }) {
-  const m = METRICS[metric];
-  return (
-    <div className="min-w-0 px-3 py-4 sm:px-6">
-      <dt className={LABEL}>
-        <m.icon className={cn("size-3.5", m.text)} aria-hidden="true" />
-        {m.label}
-        {active ? <LiveDot className={cn("ms-0.5", m.text)} /> : null}
-      </dt>
-      <dd className="mt-2 flex items-baseline gap-1.5">
-        <span
-          className={cn("font-mono text-[clamp(1.35rem,7.5vw,2.25rem)] font-semibold tracking-tight tabular-nums sm:text-[2.75rem]", value !== "—" ? "value-gradient" : "text-muted-foreground")}
-          style={cssVars({ "--from": m.ink.from, "--to": m.ink.to })}
-        >
-          {value}
-        </span>
-        <span className="text-sm font-medium text-muted-foreground">{unit}</span>
-      </dd>
-      <dd className="mt-1 h-4 truncate text-xs text-muted-foreground">{note}</dd>
-    </div>
-  );
-}
 
 const RATE_OPTIONS: SegmentOption<RateUnit>[] = [
   { value: "bits", label: "Mbps" },
@@ -44,34 +21,9 @@ const RATE_OPTIONS: SegmentOption<RateUnit>[] = [
 ];
 
 /** Mbps ⇄ MB/s switch for the speed figures (remembered in this browser). */
-function UnitSwitch({ unit, onChange }: { unit: RateUnit; onChange: (u: RateUnit) => void }) {
+export function UnitSwitch({ unit, onChange }: { unit: RateUnit; onChange: (u: RateUnit) => void }) {
   return <SegmentedControl label="Speed unit" options={RATE_OPTIONS} value={unit} onChange={onChange} className="me-1" />;
 }
-
-/** Download + upload, data used. */
-export const SpeedTile = React.memo(function SpeedTile({ state, unit, onUnit }: { state: TestState; unit: RateUnit; onUnit: (u: RateUnit) => void }) {
-  const { phase } = state;
-  const dl = phase === "download" ? state.live : state.download;
-  const ul = phase === "upload" ? state.live : state.upload;
-  const other: RateUnit = unit === "bits" ? "bytes" : "bits";
-  const note = (v: number | null, measuring: boolean) => {
-    if (measuring) return "Measuring…";
-    if (v == null) return undefined;
-    const o = formatRate(v, other);
-    return `≈ ${o.value} ${o.unit}`;
-  };
-  const d = formatRate(dl, unit);
-  const u = formatRate(ul, unit);
-  return (
-    <Surface as="div">
-      <SurfaceHeader icon={Gauge} title="Speed" actions={<UnitSwitch unit={unit} onChange={onUnit} />} />
-      <dl className="grid grid-cols-2 divide-x divide-border">
-        <Big metric="download" value={dl != null ? d.value : "—"} unit={d.unit} note={note(state.download, phase === "download")} active={phase === "download"} />
-        <Big metric="upload" value={ul != null ? u.value : "—"} unit={u.unit} note={note(state.upload, phase === "upload")} active={phase === "upload"} />
-      </dl>
-    </Surface>
-  );
-});
 
 function Small({ metric, value, note, active }: { metric: MetricKey; value: string; note?: string; active?: boolean }) {
   const m = METRICS[metric];

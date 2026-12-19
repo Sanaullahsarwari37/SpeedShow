@@ -1,6 +1,6 @@
 # SpeedShow by TalkNest
 
-A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: orb gauge, live throughput chart and sky weather card. Like fast.com, it starts measuring download the moment the page opens and adds live local time, weather and connection details.
+A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: large download readout, live throughput chart and sky weather card. Like fast.com, it starts measuring download the moment the page opens and adds live local time, weather and connection details.
 
 **Measures:** download, upload, idle latency, jitter and **loaded latency** (bufferbloat), with a live trace.
 **Also shows:** public IP, ISP + ASN, location, a live local clock for any city, weather (now, hourly temperature / precipitation / wind tabs, 10 days), a plain-language rain outlook, UV, air quality, sun position and moon phase.
@@ -29,12 +29,12 @@ Run `npm test` on Node 22.18+ for measurement and formatting tests, and `npm run
 
 **Provider:** [Open-Meteo](https://open-meteo.com/): free, open source, open data (CC BY 4.0), no key. Its *best match* automatically uses the highest-resolution national model for each location (e.g. ICON-D2, AROME, HRRR). A 15-minute precipitation nowcast for the next 2 hours sharpens the rain outlook ("Rain starting around 8:15 PM").
 
-Forecast + air quality fetched in parallel on the server and cached (10 / 30 min). The sky follows the live conditions: clear shows full sun, partly cloudy shows the sun with a few clouds, overcast shows a grey cloud deck, fog shows drifting mist, and drizzle, rain and snow fall with the reported intensity. Thunderstorms add lightning bolts. Cloud count comes from the real cloud-cover %. Colours follow the time of day at that place (dawn, day, dusk, night), and the sun and moon are drawn where they actually are, glowing through or hidden by cloud. The local clock ticks live from the place's IANA time zone (DST-correct) and shows how far ahead or behind you it is. Search any city; the choice is remembered in the browser. The hourly chart has Temperature, Precipitation and Wind tabs; pick any day in the 10-day list to chart its hours.
+Forecast and air quality are fetched together. The browser refreshes every 15 minutes and flags older readings after 30 minutes. The sky follows the live conditions: clear shows full sun, partly cloudy shows the sun with a few clouds, overcast shows a grey cloud deck, fog shows drifting mist, and drizzle, rain and snow fall with the reported intensity. Thunderstorms add lightning bolts. Cloud count comes from the real cloud-cover %. Colours follow the time of day at that place (dawn, day, dusk, night), and the sun and moon are drawn where they actually are, glowing through or hidden by cloud. The local clock ticks live from the place's IANA time zone (DST-correct) and shows how far ahead or behind you it is. Search any city; the choice is remembered in the browser. The hourly chart has Temperature, Precipitation and Wind tabs; pick any day in the 10-day list to chart its hours.
 
 ## Performance
 
 - Home and privacy pages are static (SSG); only the test widgets hydrate. The weather card is code-split and the test engine preloads when the browser is idle.
-- Live numbers ease inside the gauge and tiles only, so the rest of the page doesn't re-render 60×/s. Cards below the test are memoised with stable callbacks.
+- Live numbers ease inside the download readout only, so the rest of the page doesn't re-render 60×/s. Cards below the test are memoised with stable callbacks.
 - Clocks tick per second; the sun position updates per minute (shared timers).
 - No animation library, no Radix, no CVA (removed `motion`, `@radix-ui/react-slot`, `class-variance-authority`).
 - Glass blur is lighter on phones and the animated background blobs only run on tablets/desktops (the main mobile GPU cost before). One shared 1 s ticker for all clocks.
@@ -44,7 +44,7 @@ Forecast + air quality fetched in parallel on the server and cached (10 / 30 min
 
 - **Smooth scrolling:** `components/smooth-scroll.tsx` runs [Lenis](https://github.com/darkroomengineering/lenis) for inertial wheel scrolling and eased in-page jumps (offset for the sticky header). Touch devices keep native scrolling; "reduce motion" turns smoothing off. Nested scrollers opt out with `data-lenis-prevent`.
 - **Scroll reveals:** add `data-reveal` (one block) or `data-reveal="stagger"` (children follow one by one). `components/reveal-observer.tsx` uses one IntersectionObserver and picks up late content. Content is only hidden once JS runs, so it stays visible without JS and to search engines.
-- **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); the gauge readout glides in on each stage switch; numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
+- **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); download stays visible during upload, with charts under Show details. numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
 - All motion is off with `prefers-reduced-motion`.
 
 ## SEO
@@ -57,7 +57,7 @@ Metadata API (title ≈60 chars, description ≈155), canonical URLs, Open Graph
 app/                 pages (/, /privacy), API (/api/network|weather|geocode), SEO files, OG image
 components/
   ui/                button, surface (+ header), primitives (chip, icon tile, section heading, live dot, skeleton)
-  speed/             speed-test (orchestrator), gauge, stat-tiles, live-chart
+  speed/             speed-test (orchestrator), readout, result-tiles, live-chart
   weather/           weather-card, sky, instruments, panels (hourly, sun & moon, 7-day), place-search, use-sun
   network-card, local-time, guide, header, footer
 hooks/               use-speed-test, use-live (eased value + chart samples), use-now (shared tickers),
@@ -68,10 +68,10 @@ lib/                 theme (metric labels/colours/tones), svg (chart paths), spe
 
 ## Design system
 
-- **One metric config** (`lib/theme.ts`): label, icon and colours for download, upload, ping, loaded ping and jitter. The gauge, tiles, chart, progress steps and guide all read from it.
+- **One metric config** (`lib/theme.ts`): label, icon and colours for download, upload, ping, loaded ping and jitter. The readout, tiles and chart all read from it.
 - **Brand mark** (`lib/brand.ts`): one definition of the gauge logo. `<LogoMark>`, `app/icon.svg` (generated from `markSvg()`), the Apple icon, the PWA icons (`/pwa-icon/192|512|maskable`, rendered at build time) and the social card all use it. No hand-made PNGs.
 - **Dark only**: one token set at the top of `app/globals.css` (no theme toggle, no `next-themes`).
-- **Surfaces** are Tailwind 4 utilities in `app/globals.css`: `glass` (cards), `console` (dark gauge/chart panels), `tile` (on sky/console), `glass-soft`. Radius scale: `--radius-panel` and `--radius-tile`.
+- **Surfaces** are Tailwind 4 utilities in `app/globals.css`: `glass` (cards), `console` (speed and chart panels), `tile` (on sky/console), `glass-soft`. Radius scale: `--radius-panel` and `--radius-tile`.
 - **`<Surface>` + `<SurfaceHeader>`** render every card the same way; `<SectionHeading>`, `<Chip>`, `<IconTile>` cover the repeated bits.
 
 Brand copy: `lib/site.ts`. Colours: tokens at the top of `app/globals.css`.

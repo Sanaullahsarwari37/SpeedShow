@@ -36,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
     getJson(buildAirUrl(lat, lon, key), { timeoutMs: 3000 }),
   ]);
 
-  const data = forecast ? normalizeWeather(forecast, lat, lon, parseAir(air) ?? lastGood.get(cacheKey)?.air ?? null) : null;
+  const data = forecast ? normalizeWeather(forecast, lat, lon, parseAir(air)) : null;
   if (data) {
     lastGood.set(cacheKey, data);
     // Short shared cache only: at most a few minutes old, never served stale for long.

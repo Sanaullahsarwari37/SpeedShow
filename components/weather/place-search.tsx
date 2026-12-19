@@ -109,7 +109,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           spellCheck={false}
           enterKeyHint="search"
           maxLength={80}
-          placeholder="Search a city, district or country"
+          placeholder="Search places"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
