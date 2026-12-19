@@ -54,7 +54,7 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
   const rate = formatRate(value, unit);
   const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
   return (
-    <svg viewBox="0 0 440 405" className="w-full tabular-nums" aria-hidden="true">
+    <svg viewBox="0 0 440 340" className="block h-auto w-full tabular-nums" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
           <stop stopColor={uploading ? ink.to : "var(--primary)"} />
@@ -80,7 +80,7 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
       <g textAnchor="middle" fill="currentColor">
         <text x="220" y="253" fontSize="15" fontWeight="500" className="text-muted-foreground">{label}</text>
         <text x="220" y="291" fontSize="40" fontWeight="600" letterSpacing="-1">{value == null ? "—" : rate.value}<tspan dx="6" fontSize="16" letterSpacing="0" fill={ink.from}>{rate.unit}</tspan></text>
-        {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="397" fontSize="14" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
+        {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="318" fontSize="16" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
       </g>
     </svg>
   );
@@ -101,9 +101,9 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
   return (
-    <div className="relative mx-auto w-full max-w-[28rem]">
+    <div className="mx-auto flex w-full max-w-[28rem] flex-col items-center gap-4 pb-2">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
-      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="absolute bottom-[9%] left-1/2 h-9 -translate-x-1/2 px-4 text-xs min-[420px]:h-11 min-[420px]:px-6 min-[420px]:text-sm">
+      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 px-6 text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}
       </Button>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, Clock3, Droplet, Snowflake, Thermometer, Umbrella, Wind } from "lucide-react";
+import { CalendarDays, Clock3, Snowflake, Thermometer, Umbrella, Wind } from "lucide-react";
 
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
@@ -10,7 +10,7 @@ import { useSvgId } from "@/hooks/use-ui";
 import { formatClock, isoMinutes, windDirection } from "@/lib/format";
 import { areaPath, smoothPath, type Point } from "@/lib/svg";
 import type { WeatherDay, WeatherHour } from "@/lib/types";
-import { describeWeather } from "@/lib/weather";
+import { describeWeather, precipitationType } from "@/lib/weather";
 import { cn, cssVars } from "@/lib/utils";
 
 export interface UnitFormat {
@@ -36,12 +36,45 @@ function chanceLabel(chance: number | null) {
   return chance == null ? "Precipitation chance unavailable" : chance + "% precipitation";
 }
 
-function PrecipIcon({ code }: { code: number }) {
-  const Icon = describeWeather(code).kind === "snow" ? Snowflake : Droplet;
-  return <Icon className="size-3" aria-hidden="true" />;
+/** Large solid marks stay legible at the compact hourly and daily sizes. */
+function ForecastSymbol({ code, isDay = true }: { code: number; isDay?: boolean }) {
+  const type = precipitationType(code);
+  if (!type) return <WeatherIcon code={code} isDay={isDay} className="size-14 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />;
+  const snow = type === "Snow" || type === "Freezing";
+  return (
+    <span className="flex h-14 flex-col items-center justify-center" aria-hidden="true">
+      <svg viewBox="0 0 48 42" className="h-10 w-12 overflow-visible" fill="none">
+        <path d="M11 23a8 8 0 0 1 0-16 12 12 0 0 1 22 3 7 7 0 1 1 3 13Z"
+          className="fill-slate-200 stroke-slate-500 dark:fill-slate-100 dark:stroke-slate-300" strokeWidth="1.4" />
+        {snow && <Snowflake x={type === "Snow" ? 14 : 8} y={22} width={20} height={20}
+          strokeWidth={2.5} className="text-cyan-800 dark:text-cyan-200" />}
+        {type === "Hail" ? (
+          <g className="fill-indigo-600 dark:fill-indigo-200">
+            <circle cx="14" cy="30" r="3.5" /><circle cx="24" cy="36" r="3.5" /><circle cx="34" cy="30" r="3.5" />
+          </g>
+        ) : type === "Storm" ? (
+          <path d="M23 17h10l-8 10h6L17 42l4-12h-6Z" className="fill-amber-400 stroke-amber-700" />
+        ) : type !== "Snow" && (
+          <path d={type === "Freezing" ? "M35 27l-4 10" : "M15 27l-4 9 M25 28l-5 12 M35 27l-4 9"}
+            strokeWidth={type === "Drizzle" ? 3 : 4} strokeDasharray={type === "Drizzle" ? "1 5" : undefined}
+            strokeLinecap="round" className="stroke-blue-600 dark:stroke-sky-300" />
+        )}
+      </svg>
+      <span className="text-[0.6875rem] leading-4 font-semibold text-foreground">{type}</span>
+    </span>
+  );
 }
 
-const COL = 64; // px per hour
+function Chance({ value }: { value: number | null }) {
+  if (value == null || value <= 0) return null;
+  return (
+    <span className="flex items-center gap-0.5 text-xs font-medium text-primary tabular-nums">
+      <Umbrella className="size-3.5" aria-hidden="true" />{value}%
+    </span>
+  );
+}
+
+const COL = 72; // px per hour
 const CH = 112; // chart height
 const TOP = 26; // room for value labels
 const BASE = CH - 6;
@@ -179,7 +212,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
         role="tabpanel"
         aria-labelledby={`${tabsId}-${tab}`}
         tabIndex={0}
-        className="no-scrollbar snap-x snap-proximity overflow-x-auto overscroll-x-contain px-4 motion-safe:scroll-smooth pt-6 pb-3 scroll-px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
+        className="[scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] snap-x snap-proximity overflow-x-auto overscroll-x-contain px-4 motion-safe:scroll-smooth pt-6 pb-3 scroll-px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
       >
         <div style={{ width }} className="relative">
           {isToday ? <div aria-hidden="true" className="absolute inset-y-0 left-0 rounded-xl bg-foreground/[0.06]" style={{ width: COL }} /> : null}
@@ -197,19 +230,15 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           <ol className="relative flex">
             {hours.map((h, i) => (
               <li key={h.time} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
-                <button type="button" data-tip-toggle="" className="rounded-xl hover:bg-accent focus-visible:bg-accent"
+                <button type="button" data-tip-toggle="" className="grid size-14 place-items-center rounded-xl hover:bg-accent focus-visible:bg-accent"
                   aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
                   data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
-                  <WeatherIcon code={h.code} isDay={h.isDay} className="size-12 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />
+                  <ForecastSymbol code={h.code} isDay={h.isDay} />
                 </button>
-                <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                <span className={cn("text-xs tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
-                {tab !== "precip" ? (
-                  <span className="flex h-4 items-center gap-0.5 text-xs text-primary tabular-nums">
-                    {h.precipProb != null && h.precipProb > 0 && <><PrecipIcon code={h.code} />{h.precipProb}%</>}
-                  </span>
-                ) : null}
+                {tab !== "precip" && <Chance value={h.precipProb} />}
               </li>
             ))}
           </ol>
@@ -258,13 +287,11 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
                 className={cn("flex h-full w-full flex-col items-center rounded-[var(--radius-tile)] border py-2 text-sm tabular-nums transition-colors",
                   active ? "border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
                 <span className="text-xs font-semibold">{isToday ? "Today" : shortDay.format(new Date(d.date + "T12:00Z"))}</span>
-                <WeatherIcon code={d.code} className="size-12 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm sm:size-14" />
+                <ForecastSymbol code={d.code} />
                 <span className="flex gap-1.5 font-semibold text-foreground">
                   {units.t(d.max)} <span className="font-normal text-muted-foreground">{units.t(d.min)}</span>
                 </span>
-                <span className="mt-1 flex h-4 items-center gap-1 text-xs text-primary">
-                  {rain != null && rain > 0 && <><PrecipIcon code={d.code} />{rain}%</>}
-                </span>
+                <span className="mt-1 h-4"><Chance value={rain} /></span>
               </button>
             </li>
           );

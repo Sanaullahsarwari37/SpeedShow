@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { usableForecast, forecastInstant, iconName, AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
+import { precipitationType, usableForecast, forecastInstant, iconName, AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
 
 const today = "2026-12-19";
 const at = (time) => ({ time: today + "T" + time });
@@ -104,4 +104,14 @@ test("forecast freshness uses the place offset and rejects regressions", () => {
   assert.equal(usableForecast(latest, undefined, now + 7 * 3600000), false);
   assert.equal(usableForecast(latest, undefined, now - 3600000), false);
   assert.equal(usableForecast({ ...latest, current: at("00:00") }, latest, now), false);
+});
+
+test("precipitation symbols follow the forecast code, not the probability", () => {
+  for (const [label, codes] of [
+    ["Rain", [61, 63, 65, 80, 81, 82]], ["Snow", [71, 73, 75, 77, 85, 86]],
+    ["Drizzle", [51, 53, 55]], ["Freezing", [56, 57, 66, 67]], ["Hail", [96, 99]],
+    ["Storm", [95]], [null, [0, 1, 2, 3, 45, 48, 999]],
+  ]) {
+    for (const code of codes) assert.equal(precipitationType(code), label);
+  }
 });

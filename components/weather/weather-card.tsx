@@ -11,7 +11,6 @@ import { Instruments } from "@/components/weather/instruments";
 import { dayTitle, DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
 import { SunMoon } from "@/components/weather/panels";
 import { PlaceSearch } from "@/components/weather/place-search";
-import { WeatherIcon } from "@/components/weather/weather-icon";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
@@ -117,8 +116,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const [c1, c2, c3] = skyColors(desc?.kind ?? "cloud", s?.part ?? "night");
   const busy = isLoading || (!data && !isError && hasLocation);
   const c = data?.current;
-  // The sky already draws the sun or the actual lunar phase on a clear day or night.
-  const useSkyBody = desc?.kind === "clear" && s && (s.isUp ? s.sun != null : s.moonSky != null);
 
   return (
     <div className="lazy-section">
@@ -159,7 +156,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               className="sky-panel relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
-              <Sky kind={desc.kind} part={s.part} sun={desc.kind === "partly" ? null : s.sun} night={desc.kind === "partly" ? null : s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
+              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
                 {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" data-tip={placeLabel}>{placeLabel}</span>
@@ -167,15 +164,14 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               </p>
               <div className="relative z-10 mt-1">
                 <LocalClock tz={data.timezone} />
-                <div className="my-5 flex min-h-24 items-center min-[400px]:min-h-32 sm:min-h-40 justify-between gap-2">
+                <div className="my-4 flex min-h-28 items-center sm:min-h-36">
                   <div>
-                    <div className="flex items-baseline text-5xl font-medium tracking-tight tabular-nums sm:text-7xl">
+                    <div className="flex items-baseline text-5xl font-medium tracking-tight tabular-nums min-[370px]:text-6xl sm:text-7xl">
                       {t(c.temp)}<span className="text-xl sm:text-3xl">{units.toUpperCase()}</span>
                     </div>
                     <h3 className="mt-2 text-lg font-semibold tracking-tight sm:text-xl">{c.label ?? desc.label}</h3>
                     <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
                   </div>
-                  {!useSkyBody && <WeatherIcon code={c.code} isDay={s.isUp} animated className="size-24 shrink-0 drop-shadow-xl min-[400px]:size-32 sm:size-40" />}
                 </div>
                 {s.today && !data.stale && !isError && (
                   <div className="mt-4 flex items-center gap-3 text-sm font-medium tabular-nums">

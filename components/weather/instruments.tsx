@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Wind } from "lucide-react";
+import { Waves, Wind } from "lucide-react";
 
 import { Hint } from "@/components/ui/tooltip";
 import { Surface } from "@/components/ui/surface";
@@ -17,9 +17,9 @@ const NOTES: Record<string, string> = {
 
 function Instrument({ title, graphic, children, note }: { title: string; graphic: ReactNode; children: ReactNode; note?: string }) {
   return (
-    <div className="inset-glass flex min-w-0 flex-col justify-center p-3 sm:p-5">
+    <div className="inset-glass flex min-w-0 flex-col justify-center p-2 min-[380px]:p-3 sm:p-5">
       <dt className="flex items-center text-xs font-medium text-muted-foreground">{title}<Hint label={title} text={NOTES[title]} /></dt>
-      <dd className="mt-1 flex flex-wrap items-center justify-between gap-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
+      <dd className="mt-1 flex flex-wrap max-[379px]:flex-col max-[379px]:items-start max-[379px]:[&>svg]:self-center max-[379px]:[&>span.relative]:self-center items-center justify-between gap-1 text-base min-[380px]:text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
         {children}
         {graphic}
       </dd>
@@ -30,7 +30,7 @@ function Instrument({ title, graphic, children, note }: { title: string; graphic
 
 function Compass({ from, calm }: { from: number; calm: boolean }) {
   return (
-    <svg viewBox="0 0 76 76" aria-hidden="true" className="size-12 text-primary sm:size-20">
+    <svg viewBox="0 0 76 76" aria-hidden="true" className="size-10 min-[380px]:size-12 text-primary sm:size-20">
       <circle cx="38" cy="38" r="36" stroke="var(--border)" fill="var(--muted)" />
       {Array.from({ length: 32 }, (_, i) => i % 8 !== 0 && (
         <path key={i} d={i % 4 ? "M38 6v3" : "M38 6v6"} transform={`rotate(${i * 11.25} 38 38)`} stroke="currentColor" opacity=".55" />
@@ -51,12 +51,12 @@ function Compass({ from, calm }: { from: number; calm: boolean }) {
 
 function Humidity({ value }: { value: number }) {
   return (
-    <span className="relative grid size-12 place-items-center sm:size-20" aria-hidden="true">
+    <span className="relative grid size-10 min-[380px]:size-12 place-items-center sm:size-20" aria-hidden="true">
       <svg className="absolute inset-0 size-full -rotate-90" viewBox="0 0 64 64" fill="none" strokeWidth="5">
         <circle cx="32" cy="32" r="27" stroke="var(--border)" />
         {value > 0 && <circle cx="32" cy="32" r="27" stroke="var(--m-download-from)" pathLength="100" strokeDasharray={value + " 100"} strokeLinecap="round" />}
       </svg>
-      <MeteoIcon name="humidity" className="size-10" />
+      <Waves className="size-5 text-primary sm:size-8" strokeWidth={2.25} />
     </span>
   );
 }

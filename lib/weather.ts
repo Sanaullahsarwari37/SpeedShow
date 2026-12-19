@@ -37,6 +37,18 @@ const WMO: Record<number, [string, WeatherKind, string]> = {
   99: ["Thunderstorm with hail", "storm", "hail"],
 };
 
+/** The code identifies the expected condition. Probability alone cannot tell rain from snow. */
+export function precipitationType(code: number) {
+  const kind = WMO[code]?.[1];
+  if (code === 96 || code === 99) return "Hail";
+  if (code === 56 || code === 57 || code === 66 || code === 67) return "Freezing";
+  if (kind === "snow") return "Snow";
+  if (kind === "drizzle") return "Drizzle";
+  if (kind === "rain") return "Rain";
+  if (kind === "storm") return "Storm";
+  return null;
+}
+
 /** Precipitation strength 0..1 per WMO code (drives how dense rain or snow looks). */
 const INTENSITY: Record<number, number> = {
   51: 0.3, 53: 0.55, 55: 0.8, 56: 0.4, 57: 0.7,
