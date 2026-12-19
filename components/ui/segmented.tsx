@@ -31,7 +31,7 @@ interface Props<T extends string> {
 }
 
 const SIZE = {
-  sm: "min-h-7 min-w-7 px-2.5 text-[0.7rem] [&_svg]:size-3.5",
+  sm: "min-h-8 min-w-8 px-2.5 text-[0.7rem] [&_svg]:size-3.5",
   md: "min-h-8 min-w-8 px-3 text-xs [&_svg]:size-3.5",
 } as const;
 
@@ -57,7 +57,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("inline-flex shrink-0 items-center rounded-full border border-border bg-muted p-0.5", className)}>
+    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("inline-flex shrink-0 items-center rounded-xl border border-border bg-muted p-0.5", className)}>
       {options.map((o, i) => {
         const on = i === selected;
         const Icon = o.icon;
@@ -79,10 +79,10 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
+              "inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
               SIZE[size],
               Icon && o.hideLabel === true && "px-0",
-              on ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              on ? "bg-surface text-primary shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             {Icon ? <Icon aria-hidden="true" /> : null}

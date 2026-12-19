@@ -7,8 +7,8 @@ import { siteConfig } from "@/lib/site";
 /** Compact footer: brand, the privacy promise and the one link people need. Data credits live next to the data. */
 export function Footer() {
   return (
-    <footer className="mx-auto mt-24 w-full max-w-7xl px-4 pb-10 sm:px-6">
-      <div className="glass flex flex-col gap-5 rounded-[var(--radius-panel)] px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+    <footer className="page-width mt-16 pb-8">
+      <div className="flex flex-col gap-5 border-t border-border pt-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
           <LogoMark id="ftr" className="size-9" />
           <div>

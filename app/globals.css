@@ -25,34 +25,34 @@
 
 /* ---------- Tokens: light by default, dark under `.dark`. Colour only where it carries data. ---------- */
 :root {
-  --background: #f5f6fa;
-  --foreground: #0a0b12;
-  --primary: #4f46e5;
+  --background: #f3f7fa;
+  --foreground: #10233b;
+  --primary: #006d76;
   --primary-foreground: #ffffff;
-  --muted: rgba(15, 23, 42, 0.04);
-  --muted-foreground: #5b6072;
-  --accent: rgba(79, 70, 229, 0.08);
-  --border: rgba(15, 23, 42, 0.1);
-  --ring: #6366f1;
+  --muted: #102e4e0a;
+  --muted-foreground: #50647a;
+  --accent: #00898f14;
+  --border: #1437581c;
+  --ring: #00838e;
   --surface: #ffffff;
   /* Instrument panels (gauge, live chart): a faint cool tint under white */
-  --surface-2: #f3f5fb;
+  --surface-2: #f7fbff;
   --orb-1: #ffffff;
   --orb-2: #f1f3f9;
   --orb-3: #dde2ee;
   --orb-rim: rgba(15, 23, 42, 0.12);
   --orb-text-shadow: rgba(255, 255, 255, 0.85);
-  --console-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 22px 44px -24px rgba(49, 46, 129, 0.22);
+  --console-shadow: 0 12px 40px -24px #1b526f42;
   --edge: rgba(255, 255, 255, 0.7);
-  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 16px 36px -20px rgba(15, 23, 42, 0.2);
-  --frost: rgba(255, 255, 255, 0.78);
-  --heading-from: #0a0b12;
-  --heading-to: #64748b;
-  --btn-bg: #0a0b12;
+  --card-shadow: 0 4px 18px -10px #1b526f26;
+  --frost: #ffffffeb;
+  --heading-from: #10233b;
+  --heading-to: #34536a;
+  --btn-bg: #006d76;
   --btn-fg: #ffffff;
-  --btn-hover: #23253a;
-  --glow-top: rgba(99, 102, 241, 0.12);
-  --grid-line: rgba(15, 23, 42, 0.05);
+  --btn-hover: #005861;
+  --glow-top: #09a6ab12;
+  --grid-line: #19587208;
   --blur: 16px;
   /* Form controls need a 3:1 edge against the page (WCAG 1.4.11). */
   --input-border: rgba(15, 23, 42, 0.22);
@@ -73,33 +73,33 @@
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --primary: #818cf8;
-  --primary-foreground: #09090b;
-  --muted: rgba(255, 255, 255, 0.035);
-  --muted-foreground: #a1a1aa;
-  --accent: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.08);
-  --ring: #818cf8;
-  --surface: #111113;
-  --surface-2: #0d0d10;
+  --background: #08111d;
+  --foreground: #eff7ff;
+  --primary: #5ee2d6;
+  --primary-foreground: #062531;
+  --muted: #a4c7f00d;
+  --muted-foreground: #a7bbcf;
+  --accent: #45dfd618;
+  --border: #a2c6ee24;
+  --ring: #5ee2d6;
+  --surface: #101e2e;
+  --surface-2: #0e1b2c;
   --orb-1: #1f1f25;
   --orb-2: #131317;
   --orb-3: #0a0a0c;
   --orb-rim: rgba(255, 255, 255, 0.14);
   --orb-text-shadow: rgba(0, 0, 0, 0.6);
-  --console-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -28px rgba(0, 0, 0, 0.55);
-  --edge: rgba(255, 255, 255, 0.16);
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -32px rgba(0, 0, 0, 0.9);
-  --frost: rgba(9, 9, 11, 0.78);
+  --console-shadow: 0 14px 40px -24px #0008;
+  --edge: #c0e6ff0d;
+  --card-shadow: 0 5px 18px -12px #0006;
+  --frost: #0c1827ee;
   --heading-from: #ffffff;
   --heading-to: #a1a1aa;
-  --btn-bg: #fafafa;
-  --btn-fg: #09090b;
-  --btn-hover: #e4e4e7;
-  --glow-top: rgba(255, 255, 255, 0.06);
-  --grid-line: rgba(255, 255, 255, 0.022);
+  --btn-bg: #5ee2d6;
+  --btn-fg: #062531;
+  --btn-hover: #96f3e9;
+  --glow-top: #0889931c;
+  --grid-line: #a1caec07;
   --input-border: rgba(255, 255, 255, 0.16);
   --popover-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --shimmer: rgba(255, 255, 255, 0.08);
@@ -217,7 +217,7 @@
   background-clip: text;
   color: transparent;
 }
-/* Primary action: solid white. */
+/* Primary action */
 @utility btn-liquid {
   position: relative;
   color: var(--btn-fg);
@@ -438,53 +438,6 @@
   }
 }
 
-/* ---------- Live beam: a light travelling around the gauge card while the test runs ---------- */
-@property --beam-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes beam-spin {
-  to {
-    --beam-angle: 360deg;
-  }
-}
-.beam::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(from var(--beam-angle), transparent 0 62%, #22d3ee 76%, #818cf8 86%, #c084fc 93%, transparent 100%);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.8s ease;
-  animation: beam-spin 3.6s linear infinite;
-  animation-play-state: paused;
-}
-.beam[data-running="true"]::before {
-  opacity: 1;
-  animation-play-state: running;
-}
-/* One soft glow when a result lands. */
-@keyframes done-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(129, 140, 248, 0.45);
-  }
-  100% {
-    box-shadow: 0 0 0 28px rgba(129, 140, 248, 0);
-  }
-}
-.beam[data-done="true"] {
-  animation: done-pulse 1.4s var(--ease-out-expo) 1;
-}
-
 /* Value text with the metric's own gradient. */
 .value-gradient {
   background: linear-gradient(100deg, var(--from), var(--to));
@@ -561,8 +514,7 @@
   .precip {
     display: none;
   }
-  .scroll-progress,
-  .beam::before {
+  .scroll-progress {
     display: none;
   }
 }
@@ -574,7 +526,7 @@
     background: none;
     color: CanvasText;
   }
-  .beam::before,
+  .signal-waves,
   .glass::after,
   .console::after,
   .skeleton::after {
@@ -582,13 +534,35 @@
   }
 }
 
-/* A quiet instrument grid behind the dial, fading before the controls. */
-.dial-grid {
+/* The dashboard and sticky navigation share the same gutters. */
+@utility page-width {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+.speed-panel {
+  background:
+    radial-gradient(ellipse 38% 70% at 0% 48%, var(--accent), transparent),
+    radial-gradient(ellipse 38% 70% at 100% 48%, var(--accent), transparent),
+    var(--surface);
+}
+
+.signal-waves {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 90%;
+  color: var(--primary);
+  opacity: 0.28;
   pointer-events: none;
-  background-image: radial-gradient(var(--foreground) 0.8px, transparent 1px);
-  background-size: 18px 18px;
-  opacity: 0.13;
-  mask-image: radial-gradient(ellipse at center, transparent 16%, black 50%, transparent 75%);
+  mask-image: linear-gradient(90deg, black, transparent 29% 71%, black);
+}
+
+@media (max-width: 48rem) {
+  .signal-waves {
+    opacity: 0.18;
+    mask-image: linear-gradient(90deg, black, transparent 16% 84%, black);
+  }
 }

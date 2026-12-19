@@ -11,7 +11,7 @@ export default function HomePage() {
     <>
       <HomeJsonLd />
       <Header />
-      <main id="main" className="mx-auto w-full max-w-6xl px-4 pt-7 sm:px-6 sm:pt-9 lg:max-w-7xl">
+      <main id="main" className="page-width pt-5 sm:pt-8">
         <SpeedTest />
       </main>
       <Footer />

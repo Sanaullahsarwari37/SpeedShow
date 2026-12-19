@@ -36,7 +36,7 @@ export const siteConfig = {
   ],
   locale: "en_US",
   url: resolveSiteUrl(),
-  themeColor: { light: "#f5f6fa", dark: "#09090b" },
+  themeColor: { light: "#f3f7fa", dark: "#08111d" },
 } as const;
 
 export const absoluteUrl = (path = "/") => `${siteConfig.url}${path === "/" ? "" : path}`;

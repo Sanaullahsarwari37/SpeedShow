@@ -47,7 +47,7 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
   }, [items]);
 
   return (
-    <ul className="flex items-center gap-0.5">
+    <ul className="flex items-center gap-0.5 md:gap-2">
       {items.map((n) => {
         const on = active !== null && n.href.endsWith(`#${active}`);
         const Icon = ICONS[n.icon];
@@ -58,19 +58,12 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
               aria-current={on ? "location" : undefined}
               title={n.label}
               className={cn(
-                "relative flex min-h-9 min-w-9 items-center justify-center gap-2 rounded-full text-sm transition-colors duration-300 md:px-3.5",
-                on ? "bg-foreground/[0.06] text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                "relative flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors duration-300 md:px-3.5",
+                on ? "bg-accent text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
-              <Icon className="size-4 md:hidden" aria-hidden="true" />
+              <Icon className="size-4" aria-hidden="true" />
               <span className="max-md:sr-only">{n.label}</span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute inset-x-3 -bottom-px h-px origin-center bg-gradient-to-r from-cyan-400 via-indigo-400 to-violet-400 transition-transform duration-500 md:inset-x-4",
-                  on ? "scale-x-100" : "scale-x-0",
-                )}
-              />
             </a>
           </li>
         );

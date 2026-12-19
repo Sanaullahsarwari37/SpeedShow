@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Check, ChevronDown, Share2, ShieldCheck, X, Zap } from "lucide-react";
+import { Check, ChevronDown, Database, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
 
 import { NetworkCard } from "@/components/network-card";
+import { SignalWaves } from "@/components/speed/signal-waves";
 import { SpeedReadout } from "@/components/speed/readout";
 import { LiveChart } from "@/components/speed/live-chart";
 import { ReadyFor } from "@/components/speed/ready-for";
@@ -138,21 +139,19 @@ export function SpeedTest() {
       ) : null}
 
       {/* ───────────── Speed test ───────────── */}
-      <section id="test" aria-label="Internet speed test" className="grid scroll-mt-28 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+      <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <Surface
           as="div"
           variant="console"
-          data-running={running}
-          data-done={phase === "done"}
-          className="beam rise-in p-4 sm:p-6 lg:col-span-12"
+          className="speed-panel rise-in lg:col-span-12"
         >
-          <div aria-hidden="true" className="dial-grid" />
-          <div className="relative mb-5 flex items-center justify-between">
-            <h1 className="text-sm font-semibold tracking-tight sm:text-base">Internet speed test</h1>
+          <SignalWaves />
+          <div className="relative flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-6">
+            <h1 className="text-sm font-semibold tracking-tight sm:text-lg">Internet speed test</h1>
             <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
           </div>
           <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : start} />
-          <div className="relative mt-5 flex flex-col items-center gap-3">
+          <div className="relative mt-5 flex flex-col items-center gap-3 px-4">
             {status && <p className="min-h-4 text-center text-xs text-muted-foreground">{status}</p>}
             {phase === "error" ? (
               <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
@@ -169,12 +168,12 @@ export function SpeedTest() {
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
-          <div className="relative mt-5 grid items-center gap-2 border-t border-border pt-4 text-center text-xs text-muted-foreground sm:grid-cols-3">
-            <span className="hidden truncate text-left sm:block">Cloudflare · {colo ?? "Auto"}</span>
-            <Button variant="ghost" className="justify-self-center text-foreground" aria-expanded={expanded} aria-controls="speed-details" onClick={() => setExpanded(!expanded)}>
+          <div className="relative mt-6 grid grid-cols-2 items-center gap-1 border-t border-border bg-surface/65 px-4 py-2 text-xs text-muted-foreground sm:grid-cols-3 sm:px-7">
+            <span className="hidden items-center gap-2 sm:flex"><Globe2 className="size-4" aria-hidden="true" /> Cloudflare · {colo ?? "Auto"}</span>
+            <Button variant="ghost" className="justify-self-start px-1 text-xs text-primary sm:justify-self-center sm:px-4 sm:text-sm" aria-expanded={expanded} aria-controls="speed-details" onClick={() => setExpanded(!expanded)}>
               {expanded ? "Hide details" : "Show details"} <ChevronDown className={expanded ? "rotate-180" : ""} />
             </Button>
-            <span className="tabular-nums sm:text-right">{formatBytes(state.bytes)} estimated</span>
+            <span className="flex items-center justify-end gap-2 tabular-nums"><Database className="size-4" aria-hidden="true" />{formatBytes(state.bytes)} estimated</span>
           </div>
         </Surface>
 
@@ -231,7 +230,7 @@ export function SpeedTest() {
       />
 
       {/* ───────────── Connection ───────────── */}
-      <section id="network" aria-labelledby="network-title" className="scroll-mt-24 pt-10 sm:pt-14">
+      <section id="network" aria-labelledby="network-title" className="scroll-mt-4 pt-6 sm:pt-10">
         <SectionIntro id="network-title" eyebrow="Network" title="Your connection" />
         <div data-reveal="stagger" className="grid grid-cols-1">
           <NetworkCard data={network.data} isLoading={network.isPending} isError={network.isError} isFetching={network.isFetching} onRetry={retryNetwork} />

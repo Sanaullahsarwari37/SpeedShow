@@ -140,17 +140,18 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const c = data?.current;
 
   return (
-    <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-24 pt-10 sm:pt-14">
+    <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-4 pt-6 sm:pt-10">
       <SectionIntro
         id="weather-title"
         eyebrow="Weather"
         title="Forecast & local time"
-        actionsClassName="flex-wrap justify-end lg:w-[28rem] lg:flex-nowrap"
+        actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
         actions={
           <>
-            <PlaceSearch onSelect={onSelectPlace} custom={custom} near={near} className="min-w-[min(100%,15rem)] flex-1" />
+            <PlaceSearch onSelect={onSelectPlace} custom={custom} near={near} className="w-full sm:min-w-0 sm:flex-1" />
             {/* Unit + refresh wrap together, below the search on the narrowest screens. */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto">
+              <span className="mr-auto text-sm font-medium text-muted-foreground sm:hidden">Temperature</span>
               <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
               <Button variant="surface" size="icon" aria-label={isFetching ? "Refreshing weather" : "Refresh weather"} onClick={onRetry} disabled={isFetching}>
                 <RefreshCw className={cn(isFetching && "animate-spin")} />
