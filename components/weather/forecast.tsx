@@ -10,13 +10,12 @@ import { useSvgId } from "@/hooks/use-ui";
 import { formatClock, isoMinutes, windDirection } from "@/lib/format";
 import { areaPath, smoothPath, type Point } from "@/lib/svg";
 import type { WeatherDay, WeatherHour } from "@/lib/types";
-import { describeWeather, tempGradient } from "@/lib/weather";
+import { describeWeather } from "@/lib/weather";
 import { cn, cssVars } from "@/lib/utils";
 
 export interface UnitFormat {
   /** °C → "23°" in the chosen unit. */
   t: (c: number) => string;
-  tempUnit: string;
   /** km/h → number in the chosen unit. */
   windValue: (kmh: number) => number;
   windUnit: string;
@@ -32,6 +31,10 @@ const TABS: SegmentOption<Tab>[] = [
   { value: "precip", label: "Precipitation", icon: Umbrella, hideLabel: "mobile" },
   { value: "wind", label: "Wind", icon: Wind, hideLabel: "mobile" },
 ];
+
+function chanceLabel(chance: number | null) {
+  return chance == null ? "Precipitation chance unavailable" : chance + "% precipitation";
+}
 
 function PrecipIcon({ code }: { code: number }) {
   const Icon = describeWeather(code).kind === "snow" ? Snowflake : Droplet;
@@ -53,15 +56,15 @@ function TempChart({ hours, t, id }: { hours: WeatherHour[]; t: UnitFormat["t"];
     <>
       <defs>
         <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f59e0b" stopOpacity="0.32" />
-          <stop offset="1" stopColor="#f59e0b" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--weather-temp)" stopOpacity="0.32" />
+          <stop offset="1" stopColor="var(--weather-temp)" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={areaPath(pts, CH)} fill={`url(#${id}t)`} className="chart-in" />
-      <path d={smoothPath(pts)} pathLength={1} fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" className="draw" />
+      <path d={smoothPath(pts)} pathLength={1} fill="none" stroke="var(--weather-temp)" strokeWidth="2.5" strokeLinecap="round" className="draw" />
       {pts.map(([x, y], i) => (
         <g key={hours[i].time}>
-          <circle cx={x} cy={y} r="3" fill="#f59e0b" />
+          <circle cx={x} cy={y} r="3" fill="var(--weather-temp)" />
           <text x={x} y={y - 9} textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor">
             {t(hours[i].temp)}
           </text>
@@ -76,10 +79,11 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
     <>
       {hours.map((h, i) => {
         const x = i * COL + COL / 2;
+        if (h.precipProb == null) return <text key={h.time} x={x} y={BASE} textAnchor="middle" fill="currentColor">—</text>;
         const height = Math.max(2, (h.precipProb / 100) * (BASE - TOP));
         return (
           <g key={h.time}>
-            <title>{`${Math.round(h.precipProb)}% chance${h.precip > 0 ? `, ${h.precip.toFixed(1)} mm` : ""}`}</title>
+            <title>{`${h.precipProb}% chance${h.precip > 0 ? `, ${h.precip.toFixed(1)} mm` : ""}`}</title>
             <rect x={x - 11} y={TOP} width="22" height={BASE - TOP} rx="5" fill="currentColor" fillOpacity="0.06" />
             <rect
               x={x - 11}
@@ -87,7 +91,7 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
               width="22"
               height={height}
               rx="5"
-              fill="#3b82f6"
+              fill="var(--primary)"
               fillOpacity={0.3 + (h.precipProb / 100) * 0.65}
               className="grow-y"
               style={cssVars({ "--d": `${i * 18}ms` })}
@@ -98,9 +102,9 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
               textAnchor="middle"
               fontSize="11.5"
               fontWeight="600"
-              className={h.precipProb >= 30 ? "fill-sky-700 dark:fill-sky-200" : "fill-current opacity-70"}
+              className={h.precipProb >= 30 ? "fill-primary" : "fill-current opacity-70"}
             >
-              {Math.round(h.precipProb)}%
+              {h.precipProb}%
             </text>
           </g>
         );
@@ -124,7 +128,7 @@ function WindChart({ hours, windValue }: { hours: WeatherHour[]; windValue: Unit
             </text>
             {/* Arrow points where the wind blows to (meteorological direction + 180°). */}
             <g transform={`translate(${x} ${(TOP + BASE) / 2}) rotate(${h.windDir + 180}) scale(${k})`}>
-              <path d="M0 -14 L8 4 L0 -1 L-8 4 Z" className="fill-cyan-600 dark:fill-cyan-200" fillOpacity={0.55 + (h.windKmh / max) * 0.45} />
+              <path d="M0 -14 L8 4 L0 -1 L-8 4 Z" className="fill-primary" fillOpacity={0.55 + (h.windKmh / max) * 0.45} />
             </g>
           </g>
         );
@@ -150,7 +154,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
   const legend = tab === "precip" ? "Precipitation chance" : tab === "wind" ? `Wind speed, ${units.windUnit}` : undefined;
 
   return (
-    <Surface as="div" className="h-full">
+    <Surface as="div" className="min-w-0">
       <SurfaceHeader
         icon={Clock3}
         title={title}
@@ -195,16 +199,15 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
               <li key={h.time} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
                 <button type="button" data-tip-toggle="" className="rounded-xl hover:bg-accent focus-visible:bg-accent"
                   aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
-                  data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), h.precipProb + "% precipitation", Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
-                  <WeatherIcon code={h.code} isDay={h.isDay} className="size-12 drop-shadow-sm" />
+                  data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
+                  <WeatherIcon code={h.code} isDay={h.isDay} className="size-12 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />
                 </button>
                 <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
                 {tab !== "precip" ? (
-                  <span className={cn("flex h-3.5 items-center gap-0.5 text-[0.68rem] tabular-nums", h.precipProb >= 20 ? "text-sky-600 dark:text-sky-300" : "text-transparent")}>
-                    <PrecipIcon code={h.code} />
-                    {Math.round(h.precipProb)}%
+                  <span className="flex h-4 items-center gap-0.5 text-xs text-primary tabular-nums">
+                    {h.precipProb != null && h.precipProb > 0 && <><PrecipIcon code={h.code} />{h.precipProb}%</>}
                   </span>
                 ) : null}
               </li>
@@ -216,75 +219,56 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* 10-day list (each row selects that day for the hourly chart)        */
-/* ------------------------------------------------------------------ */
 
-function dayName(iso: string, isToday: boolean) {
-  if (isToday) return "Today";
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+const shortDay = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" });
+const fullDay = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+
+export function dayTitle(date: string) {
+  return fullDay.format(new Date(date + "T12:00Z"));
 }
 
-export function DailyForecast({
-  days,
-  selected,
-  onSelect,
-  current,
-  units,
-}: {
+/** Use the place's calendar date without shifting it into the browser's time zone. */
+export function DailyForecast({ days, today, selected, onSelect, units }: {
   days: WeatherDay[];
-  selected: number;
-  onSelect: (i: number) => void;
-  /** Current temperature, marked on today's range bar. */
-  current: number | null;
+  today?: string;
+  selected: string | null;
+  onSelect: (date: string | null) => void;
   units: UnitFormat;
 }) {
-  const lo = Math.min(...days.map((d) => d.min));
-  const span = Math.max(1, Math.max(...days.map((d) => d.max)) - lo);
-  const pos = (v: number) => ((v - lo) / span) * 100;
-
+  if (!days.length) return null;
   return (
-    <Surface as="div" className="h-full">
-      <SurfaceHeader icon={CalendarDays} title={`${days.length}-day forecast`} description="Select a day to see it hour by hour" />
-      <ul className="space-y-0.5 p-2 sm:p-3">
-        {days.map((d, i) => (
-          <li key={d.date}>
-            <button
-              type="button"
-              aria-pressed={selected === i}
-              aria-label={`${dayName(d.date, i === 0 && current != null)}${", " + (d.label ?? describeWeather(d.code).label)}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of precipitation${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
-              data-tip={describeWeather(d.code).label}
-              onClick={() => onSelect(i)}
-              className={cn(
-                "grid w-full grid-cols-[3rem_2rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
-                selected === i ? "bg-foreground/[0.06] ring-1 ring-border" : "hover:bg-foreground/[0.03]",
-              )}
-            >
-              <span className="font-medium">{dayName(d.date, i === 0 && current != null)}</span>
-              <WeatherIcon code={d.code} className="-m-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
-              <span className={cn("flex items-center gap-0.5 text-[0.7rem] tabular-nums", d.precipProb >= 20 ? "text-sky-600 dark:text-sky-200" : "text-transparent")}>
-                <PrecipIcon code={d.code} />
-                {Math.round(d.precipProb)}%
-              </span>
-              <span className="text-end text-muted-foreground tabular-nums">{units.t(d.min)}</span>
-              <span className="relative h-1.5 rounded-full bg-foreground/[0.08]" aria-hidden="true">
-                <span
-                  className="grow-x absolute inset-y-0 rounded-full"
-                  style={cssVars({ left: `${pos(d.min)}%`, width: `${Math.max(6, pos(d.max) - pos(d.min))}%`, background: tempGradient(d.min, d.max), "--d": `${i * 40}ms` })}
-                />
-                {i === 0 && current != null ? (
-                  <span
-                    className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-900 bg-white"
-                    style={{ left: `${Math.min(100, Math.max(0, pos(current)))}%` }}
-                  />
-                ) : null}
-              </span>
-              <span className="font-semibold tabular-nums">{units.t(d.max)}</span>
-            </button>
-          </li>
-        ))}
+    <Surface as="div">
+      <SurfaceHeader icon={CalendarDays} title={days.length + "-day forecast"} />
+      <ul className="flex snap-x snap-proximity gap-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-x-auto overscroll-x-contain p-2 sm:gap-2 sm:p-3">
+        {days.map((d) => {
+          const isToday = d.date === today;
+          const active = d.date === (selected ?? today);
+          const condition = d.label ?? describeWeather(d.code).label;
+          const rain = d.precipProb;
+          const label = [isToday ? "Today" : dayTitle(d.date), condition, "High " + units.t(d.max),
+            "Low " + units.t(d.min), chanceLabel(rain)];
+          if (d.gustMax != null && d.gustMax >= 50) {
+            label.push("Gusts " + Math.round(units.windValue(d.gustMax)) + " " + units.windUnit);
+          }
+          return (
+            <li key={d.date} className="min-w-[5.25rem] flex-1 snap-start">
+              <button type="button" aria-pressed={active} aria-label={label.join(", ")}
+                data-tip={label.join(" · ")}
+                onClick={() => onSelect(isToday || active ? null : d.date)}
+                className={cn("flex h-full w-full flex-col items-center rounded-[var(--radius-tile)] border py-2 text-sm tabular-nums transition-colors",
+                  active ? "border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
+                <span className="text-xs font-semibold">{isToday ? "Today" : shortDay.format(new Date(d.date + "T12:00Z"))}</span>
+                <WeatherIcon code={d.code} className="size-12 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm sm:size-14" />
+                <span className="flex gap-1.5 font-semibold text-foreground">
+                  {units.t(d.max)} <span className="font-normal text-muted-foreground">{units.t(d.min)}</span>
+                </span>
+                <span className="mt-1 flex h-4 items-center gap-1 text-xs text-primary">
+                  {rain != null && rain > 0 && <><PrecipIcon code={d.code} />{rain}%</>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </Surface>
   );

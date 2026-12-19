@@ -31,6 +31,7 @@
 
 /* ---------- Tokens: light by default, dark under `.dark`. Colour only where it carries data. ---------- */
 :root {
+  --weather-temp: #b45309;
   --background: #f2f5fc;
   --foreground: #10233b;
   --primary: #234fc9;
@@ -69,6 +70,7 @@
 }
 
 .dark {
+  --weather-temp: #fbbf24;
   --background: #080f20;
   --foreground: #eff7ff;
   --primary: #87caff;

@@ -5,10 +5,10 @@ import { CloudSun, CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucid
 
 import { LocalClock } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
-import { Chip, SectionIntro } from "@/components/ui/primitives";
+import { Chip } from "@/components/ui/primitives";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Instruments } from "@/components/weather/instruments";
-import { DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
+import { dayTitle, DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
 import { SunMoon } from "@/components/weather/panels";
 import { PlaceSearch } from "@/components/weather/place-search";
 import { WeatherIcon } from "@/components/weather/weather-icon";
@@ -75,18 +75,6 @@ function Nowcast({ quarters }: { quarters: WeatherData["nowcast"] }) {
   );
 }
 
-/** "Tuesday, 25 November" from "2026-11-25". */
-function dayTitle(iso: string | undefined) {
-  const [y, m, d] = (iso ?? "").split("-").map(Number);
-  if (!y || !m || !d) return "Hourly forecast";
-  return new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-}
-
-/** Weather + live local time for the detected or searched place, on a sky that matches the real time of day. */
-/**
- * Hourly data from the current hour at the place onwards (re-checked each minute).
- * Guards against any cached response: the first hour shown is always "now".
- */
 function useCurrentHours(raw: WeatherData | undefined): WeatherData | undefined {
   const now = useNow(60_000);
   return React.useMemo(() => {
@@ -105,7 +93,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const fmt = React.useMemo<UnitFormat>(
     () => ({
       t: (c: number) => `${Math.round(units === "c" ? c : cToF(c))}°`,
-      tempUnit: units === "c" ? "°C" : "°F",
       windValue: (k: number) => (units === "c" ? k : kmhToMph(k)),
       windUnit: units === "c" ? "km/h" : "mph",
     }),
@@ -116,13 +103,8 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
 
   // Day picked in the 10-day list drives the hourly chart; a new place starts on today.
   const [selectedDate, setSelectedDate] = React.useState<string | null>(null);
-  const day = data?.daily.findIndex((d) => d.date === (selectedDate ?? s?.today?.date)) ?? -1;
-  const date = day < 0 ? null : data?.daily[day]?.date;
-  const upcoming = !date || date === s?.today?.date;
-  const dayHours = React.useMemo(() => {
-    if (!data) return [];
-    return upcoming || !date ? data.hourly.slice(0, 24) : data.hourly.filter((h) => h.time.startsWith(date));
-  }, [data, date, upcoming]);
+  const date = data?.daily.some((d) => d.date === selectedDate) ? selectedDate : null;
+  const dayHours = date ? data?.hourly.filter((h) => h.time.startsWith(date)) : data?.hourly.slice(0, 24);
   const outlook = React.useMemo(
     () =>
       data
@@ -135,28 +117,20 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const [c1, c2, c3] = skyColors(desc?.kind ?? "cloud", s?.part ?? "night");
   const busy = isLoading || (!data && !isError && hasLocation);
   const c = data?.current;
+  // The sky already draws the sun or the actual lunar phase on a clear day or night.
+  const useSkyBody = desc?.kind === "clear" && s && (s.isUp ? s.sun != null : s.moonSky != null);
 
   return (
     <div className="lazy-section">
-      <SectionIntro
-        id="weather-title"
-        title="Local weather"
-        icon={CloudSun}
-        actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
-        actions={
-          <>
-            <PlaceSearch onSelect={(place) => { setSelectedDate(null); onSelectPlace(place); }} custom={custom} near={near} className="w-full sm:min-w-0 sm:flex-1" />
-            {/* Unit + refresh wrap together, below the search on the narrowest screens. */}
-            <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto">
-              <span className="mr-auto text-sm font-medium text-muted-foreground sm:hidden">Temperature</span>
-              <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
-              <Button variant="surface" size="icon" data-tip="Refresh weather" aria-label={isFetching ? "Refreshing weather" : "Refresh weather"} onClick={onRetry} disabled={isFetching}>
-                <RefreshCw className={cn(isFetching && "animate-spin")} />
-              </Button>
-            </div>
-          </>
-        }
-      />
+      <div className="mb-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mb-5 md:grid-cols-[1fr_minmax(18rem,26rem)_auto]">
+        <h2 id="weather-title" className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <CloudSun className="size-6 text-primary sm:size-7" aria-hidden="true" />
+          Weather
+        </h2>
+        <PlaceSearch onSelect={(place) => { setSelectedDate(null); onSelectPlace(place); }} custom={custom} near={near}
+          className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto" />
+        <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
+      </div>
 
       {busy ? (
         <WeatherBodySkeleton />
@@ -185,17 +159,15 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               className="sky-panel relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
-              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
+              <Sky kind={desc.kind} part={s.part} sun={desc.kind === "partly" ? null : s.sun} night={desc.kind === "partly" ? null : s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
                 {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" data-tip={placeLabel}>{placeLabel}</span>
                 {!custom && <Chip tone="sky" className="ms-1">Approximate</Chip>}
               </p>
               <div className="relative z-10 mt-1">
-                <p className="mb-2 text-xs font-medium text-white/90">
-                  {data.stale || isError ? "Last forecast" : "Open-Meteo forecast"} · {formatClock(isoMinutes(c.time))}
-                </p>
-                <div className="my-5 flex items-center justify-between gap-2">
+                <LocalClock tz={data.timezone} />
+                <div className="my-5 flex min-h-24 items-center min-[400px]:min-h-32 sm:min-h-40 justify-between gap-2">
                   <div>
                     <div className="flex items-baseline text-5xl font-medium tracking-tight tabular-nums sm:text-7xl">
                       {t(c.temp)}<span className="text-xl sm:text-3xl">{units.toUpperCase()}</span>
@@ -203,7 +175,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                     <h3 className="mt-2 text-lg font-semibold tracking-tight sm:text-xl">{c.label ?? desc.label}</h3>
                     <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
                   </div>
-                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="size-24 shrink-0 drop-shadow-xl min-[400px]:size-32 sm:size-40" />
+                  {!useSkyBody && <WeatherIcon code={c.code} isDay={s.isUp} animated className="size-24 shrink-0 drop-shadow-xl min-[400px]:size-32 sm:size-40" />}
                 </div>
                 {s.today && !data.stale && !isError && (
                   <div className="mt-4 flex items-center gap-3 text-sm font-medium tabular-nums">
@@ -223,37 +195,34 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 ) : null}
                 <Nowcast quarters={data.nowcast ?? []} />
               </div>
-              <div className="h-5" />
-              <LocalClock tz={data.timezone} className="rounded-[var(--radius-tile)] border border-white/20 bg-slate-950/40 relative z-10 mt-auto backdrop-blur-md px-4 py-3" />
+              <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-5 text-xs font-medium text-white/95">
+                <span>{s.next}</span>
+                <span>{data.stale || isError ? "Last forecast" : "Forecast"} · {formatClock(isoMinutes(c.time))}</span>
+              </div>
             </div>
 
             <div className="lg:col-span-6">
               <Instruments data={data} t={t} wind={wind} />
             </div>
-            <div className="lg:col-span-12">
-              <HourlyForecast hours={dayHours} isToday={upcoming && !data.stale && !isError && dayHours[0]?.time.slice(0, 13) === c.time.slice(0, 13)} title={upcoming ? "Next 24 hours" : dayTitle(date ?? undefined)} units={fmt} />
+            <div className="min-w-0 space-y-3 lg:col-span-12">
+              <DailyForecast days={data.daily} today={s.today?.date} selected={date} onSelect={setSelectedDate} units={fmt} />
+              {dayHours && dayHours.length >= 2 ? (
+                <HourlyForecast hours={dayHours} isToday={!date && !data.stale && !isError && dayHours[0].time.slice(0, 13) === c.time.slice(0, 13)}
+                  title={date ? dayTitle(date) : "Next 24 hours"} units={fmt} />
+              ) : <p role="status" className="p-3 text-sm text-muted-foreground">Hourly forecast unavailable for this day.</p>}
             </div>
           </div>
-          <details className="glass mt-4 rounded-[var(--radius-panel)] p-3 sm:px-5">
-            <summary className="w-fit cursor-pointer rounded-lg py-2 text-sm font-medium text-primary">
-              {data.daily.length ? data.daily.length + "-day forecast · " : ""}Sun &amp; moon
-            </summary>
-            <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {data.daily.length ? (
-                <div className="lg:col-span-7">
-                  <DailyForecast days={data.daily} selected={day} onSelect={(index) => setSelectedDate(index === day ? null : data.daily[index].date)} current={s.today && !data.stale ? c.temp : null} units={fmt} />
-                </div>
-              ) : null}
-              <div className="lg:col-span-5">
-                <SunMoon s={s} />
-              </div>
-            </div>
+          <details className="mt-3">
+            <summary className="w-fit cursor-pointer rounded-lg px-1 py-2 text-sm font-medium text-primary">Sun &amp; moon</summary>
+            <SunMoon s={s} />
           </details>
 
           {data.stale || isError ? (
-            <p role="status" className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-              <RefreshCw className="size-3.5" aria-hidden="true" />
-              Showing the last available forecast from {c.time.slice(0, 10)} at {formatClock(isoMinutes(c.time))} local time. It refreshes automatically.
+            <p role="status" className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+              Forecast from {c.time.slice(0, 10)} at {formatClock(isoMinutes(c.time))} local time.
+              <button type="button" className="min-h-8 shrink-0 underline" onClick={onRetry} disabled={isFetching}>
+                {isFetching ? "Checking…" : "Retry"}
+              </button>
             </p>
           ) : null}
           <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">

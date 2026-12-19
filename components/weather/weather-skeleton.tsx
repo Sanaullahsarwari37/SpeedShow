@@ -18,12 +18,12 @@ function CardShell({ className, children }: { className?: string; children: Reac
 export function WeatherBodySkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12" role="status" aria-busy="true" aria-label="Loading weather">
-      <div className="flex min-h-[26rem] flex-col gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-gradient-to-br from-slate-700 to-slate-900 p-5 [--shimmer:rgba(255,255,255,0.08)] sm:p-6 lg:col-span-6">
+      <div className="flex min-h-[23rem] flex-col gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-gradient-to-br from-slate-700 to-slate-900 p-5 [--shimmer:rgba(255,255,255,0.08)] sm:p-6 lg:col-span-6">
         <Skeleton className="h-4 w-48 bg-white/[0.07]" />
         <Skeleton className="mt-2 h-20 w-40 rounded-2xl bg-white/[0.07]" />
         <Skeleton className="h-5 w-28 bg-white/[0.07]" />
         <Skeleton className="h-4 w-52 bg-white/[0.07]" />
-        <Skeleton className="mt-auto h-24 w-full rounded-[var(--radius-tile)] bg-white/[0.07]" />
+        <Skeleton className="mt-auto h-5 w-full rounded-[var(--radius-tile)] bg-white/[0.07]" />
       </div>
       <CardShell className="lg:col-span-6">
         <div className="flex h-44 items-end gap-3 overflow-hidden px-5 pb-5">
@@ -61,7 +61,6 @@ export function WeatherCardSkeleton() {
         <div className="flex items-center gap-2 lg:w-[28rem]">
           <Skeleton className="h-10 flex-1 rounded-full" />
           <Skeleton className="h-9 w-20 rounded-full" />
-          <Skeleton className="size-10 rounded-full" />
         </div>
       </div>
       <WeatherBodySkeleton />

@@ -67,7 +67,7 @@ export interface WeatherHour {
   code: number;
   label?: string;
   isDay: boolean;
-  precipProb: number; // %
+  precipProb: number | null; // %
   precip: number; // mm
   windKmh: number;
   windDir: number; // degrees
@@ -80,7 +80,7 @@ export interface WeatherDay {
   label?: string;
   max: number;
   min: number;
-  precipProb: number;
+  precipProb: number | null;
   precipSum: number;
   uvMax: number | null;
   sunrise: string | null;

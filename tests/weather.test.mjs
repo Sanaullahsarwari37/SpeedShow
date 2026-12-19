@@ -62,6 +62,19 @@ test("an incomplete day cannot produce a zero-degree low or high", () => {
   assert.deepEqual(data.daily, []);
 });
 
+test("unknown precipitation stays distinct from a zero percent forecast", () => {
+  const current = { ...at("00:15"), temperature_2m: 4, weather_code: 3, relative_humidity_2m: 80,
+    wind_speed_10m: 7, wind_direction_10m: 180, pressure_msl: 1010, cloud_cover: 90, is_day: 0 };
+  const daily = { time: [today], weather_code: [3], temperature_2m_min: [0], temperature_2m_max: [10] };
+  assert.equal(precipOutlook(Array(12).fill({ precip: 0, precipProb: null }), String), "");
+  for (const [input, expected] of [[null, null], [101, null], [0, 0], [75, 75]]) {
+    const hourly = { time: [current.time], temperature_2m: [4], weather_code: [3], precipitation_probability: [input] };
+    const data = normalizeWeather({ timezone: "UTC", current, hourly, daily: { ...daily, precipitation_probability_max: [input] } }, 0, 0);
+    assert.equal(data.daily[0].precipProb, expected);
+    assert.equal(data.hourly[0].precipProb, expected);
+  }
+});
+
 test("snow, freezing precipitation, showers and hail select distinct weather artwork", () => {
   for (const code of [71, 73, 75, 77, 86]) assert.equal(iconName(code), "snow");
   assert.equal(iconName(85, false), "partly-cloudy-night-snow");

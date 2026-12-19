@@ -138,18 +138,18 @@ export function precipOutlook(hours: WeatherHour[], clock: (iso: string, withMin
   }
   const next = hours.slice(0, 12);
   if (!next.length) return "";
-  const wetNow = next[0].precip > 0.05 || (next[0].precipProb >= 60 && describeWeather(next[0].code).intensity > 0);
+  const wetNow = next[0].precip > 0.05 || ((next[0].precipProb ?? 0) >= 60 && describeWeather(next[0].code).intensity > 0);
   const snow = (h: WeatherHour) => describeWeather(h.code).kind === "snow";
   if (wetNow) {
-    const stop = next.findIndex((h) => h.precipProb < 30 && h.precip < 0.05);
+    const stop = next.findIndex((h) => h.precipProb != null && h.precipProb < 30 && h.precip < 0.05);
     const what = snow(next[0]) ? "Snow" : "Rain";
     return stop > 0 ? `${what} easing around ${clock(next[stop].time)}` : `${what} continuing for the next few hours`;
   }
-  const start = next.findIndex((h) => h.precipProb >= 50 || h.precip >= 0.1);
+  const start = next.findIndex((h) => (h.precipProb ?? 0) >= 50 || h.precip >= 0.1);
   if (start >= 0) return `${snow(next[start]) ? "Snow" : "Rain"} possible ${start === 0 ? "this hour" : "around " + clock(next[start].time)}`;
-  const maybe = next.findIndex((h) => h.precipProb >= 25);
+  const maybe = next.findIndex((h) => (h.precipProb ?? 0) >= 25);
   if (maybe >= 0) return `Slight chance of ${snow(next[maybe]) ? "snow" : "rain"} ${maybe === 0 ? "this hour" : "around " + clock(next[maybe].time)}`;
-  return next.length === 12 ? "Low chance of precipitation over the next 12 hours" : "";
+  return next.length === 12 && next.every((h) => h.precipProb != null) ? "Low chance of precipitation over the next 12 hours" : "";
 }
 
 /* ------------------------------------------------------------------ */
@@ -251,6 +251,11 @@ export function parseAir(raw: unknown): AirQuality | null {
   return c && aqi !== null && aqi >= 0 ? { usAqi: aqi, pm25: nOrNull(c.pm2_5), pm10: nOrNull(c.pm10) } : null;
 }
 
+function probability(value: unknown): number | null {
+  const p = nOrNull(value);
+  return p !== null && p >= 0 && p <= 100 ? Math.round(p) : null;
+}
+
 /** Raw Open-Meteo forecast → compact typed payload. */
 export function normalizeWeather(raw: unknown, lat: number, lon: number, air: AirQuality | null = null): WeatherData | null {
   if (!raw || typeof raw !== "object") return null;
@@ -282,7 +287,7 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
       temp: rd(n(col("temperature_2m")[i])),
       code: n(col("weather_code")[i]),
       isDay: n(col("is_day")[i], 1) === 1,
-      precipProb: Math.round(n(col("precipitation_probability")[i])),
+      precipProb: probability(col("precipitation_probability")[i]),
       precip: rd(n(col("precipitation")[i]), 2),
       windKmh: rd(n(col("wind_speed_10m")[i])),
       windDir: Math.round(n(col("wind_direction_10m")[i])),
@@ -297,13 +302,13 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
     .flatMap((t, i) => {
       const max = nOrNull(dcol("temperature_2m_max")[i]);
       const min = nOrNull(dcol("temperature_2m_min")[i]);
-      if (!s(t) || min == null || max == null || min > max || nOrNull(dcol("weather_code")[i]) == null) return [];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s(t)) || !Number.isFinite(Date.parse(s(t))) || min == null || max == null || min > max || nOrNull(dcol("weather_code")[i]) == null) return [];
       return [{
         date: s(t),
         code: n(dcol("weather_code")[i]),
         max: rd(max),
         min: rd(min),
-        precipProb: n(dcol("precipitation_probability_max")[i]),
+        precipProb: probability(dcol("precipitation_probability_max")[i]),
         precipSum: n(dcol("precipitation_sum")[i]),
         uvMax: nOrNull(dcol("uv_index_max")[i]),
         sunrise: s(dcol("sunrise")[i]) || null,

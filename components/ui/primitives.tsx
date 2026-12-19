@@ -14,39 +14,6 @@ export function Chip({ tone = "neutral", icon: Icon, className, children }: { to
   );
 }
 
-/**
- * Section intro: title, and either a quiet note (`aside`) or controls (`actions`) at the end.
- * Controls drop below the title on narrow screens.
- */
-export function SectionIntro({
-  id,
-  title,
-  icon: Icon,
-  aside,
-  actions,
-  actionsClassName,
-}: {
-  id: string;
-  title: string;
-  icon?: LucideIcon;
-  aside?: React.ReactNode;
-  actions?: React.ReactNode;
-  actionsClassName?: string;
-}) {
-  return (
-    <div data-reveal="" className="mb-4 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-center lg:justify-between">
-      <div>
-        <h2 id={id} className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-          {Icon && <Icon aria-hidden="true" className="size-6 text-primary sm:size-7" />}
-          {title}
-        </h2>
-      </div>
-      {actions ? <div className={cn("flex items-center gap-2", actionsClassName)}>{actions}</div> : null}
-      {aside && !actions ? <div className="text-xs text-muted-foreground">{aside}</div> : null}
-    </div>
-  );
-}
-
 /** Small "live" pulse dot. */
 export function LiveDot({ className, on = true }: { className?: string; on?: boolean }) {
   return (

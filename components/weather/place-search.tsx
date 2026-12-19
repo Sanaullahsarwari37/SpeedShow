@@ -113,7 +113,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           spellCheck={false}
           enterKeyHint="search"
           maxLength={80}
-          placeholder="Search"
+          placeholder="Find a place"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -124,7 +124,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           onKeyDown={onKeyDown}
           className={cn(
             SKY_CONTROL,
-            "h-10 w-full appearance-none rounded-control ps-10 pe-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
+            "h-10 w-full appearance-none rounded-control ps-10 pe-3 not-placeholder-shown:pe-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
           )}
         />
         {isFetching ? (
