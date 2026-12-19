@@ -60,11 +60,11 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
               href={n.href}
               aria-current={on ? "location" : undefined}
               className={cn(
-                "relative flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-control px-2 text-xs font-medium transition-colors sm:gap-2 md:px-3.5 md:text-sm",
-                on ? "bg-accent text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                "relative flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-control px-1 sm:px-2 text-xs font-medium transition-colors sm:gap-2 md:px-3.5 md:text-sm",
+                on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
-              <Icon className="size-4 max-[365px]:hidden" aria-hidden="true" />
+              <Icon className="size-4 max-[365px]:size-3" aria-hidden="true" />
               <span>{n.label}</span>
             </a>
           </li>

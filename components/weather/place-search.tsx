@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Crosshair, Loader2, LocateFixed, Search, X } from "lucide-react";
+import { Crosshair, Loader2, MapPin, LocateFixed, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { fetchJson, useGeocode, type LatLon } from "@/hooks/use-queries";
 import type { GeoPlace } from "@/lib/types";
-import { cn, flagEmoji, joinParts } from "@/lib/utils";
+import { cn, joinParts } from "@/lib/utils";
 import { SKY_CONTROL } from "@/components/weather/styles";
 
 interface Props {
@@ -159,7 +159,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
                 onMouseEnter={() => setActive(i)}
                 className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-[calc(var(--radius-tile)-0.375rem)] px-3 py-2 text-sm", i === active && "bg-accent")}
               >
-                <span aria-hidden="true">{flagEmoji(r.countryCode)}</span>
+                <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{joinParts([r.admin1, r.country]) || " "}</span>

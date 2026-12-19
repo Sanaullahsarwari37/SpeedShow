@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
+import { Gauge, Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
 
 import { NetworkCard } from "@/components/network-card";
 import { SpeedReadout } from "@/components/speed/readout";
@@ -133,20 +133,27 @@ export function SpeedTest() {
 
       {/* ───────────── Speed test ───────────── */}
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
-        <Surface as="div" className="rise-in lg:col-span-12">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-4 sm:px-7">
-            <h1 className="text-lg font-semibold tracking-tight sm:text-2xl"><span className="max-[360px]:sr-only">Internet </span>Speed Test</h1>
-            <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
-          </div>
-          <div className="grid items-center md:grid-cols-[0.95fr_1.05fr]">
-            <div className="meter-well grid h-full items-center px-3 py-2 sm:py-4 md:border-r md:border-border">
+        <div className="flex items-center justify-between gap-2 lg:col-span-12">
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-3xl">
+            <Gauge className="size-6 text-primary sm:size-7" aria-hidden="true" />
+            <span><span className="max-[470px]:sr-only">Internet </span>Speed test</span>
+          </h1>
+          <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
+        </div>
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-[1.05fr_1fr] lg:col-span-12">
+          <Surface as="div" className="rise-in">
+            <div className="meter-well grid h-full items-center px-3 py-3 sm:py-6">
               <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
             </div>
-            <div className="min-w-0 space-y-5 p-3 sm:p-6 lg:p-8">
-              <SpeedSummary state={state} unit={rateUnit} />
+          </Surface>
+          <div className="grid min-w-0 gap-4 sm:gap-5">
+            <SpeedSummary state={state} unit={rateUnit} />
+            <Surface as="div" pad="md">
               <LiveChart unit={rateUnit} series={state.series} live={live} />
-            </div>
+            </Surface>
           </div>
+        </div>
+        <Surface as="div" className="lg:col-span-12">
           <div className="flex flex-col items-center px-4">
             {phase === "error" ? (
               <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
@@ -163,7 +170,7 @@ export function SpeedTest() {
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted px-4 py-3 sm:px-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-3 text-xs">
               <Globe2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0">

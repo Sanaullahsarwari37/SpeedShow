@@ -1,6 +1,6 @@
 import { getJson, json, jsonError, limit, TtlCache } from "@/lib/http";
 import type { WeatherData } from "@/lib/types";
-import { buildAirUrl, buildForecastUrl, normalizeWeather, parseAir, parseCoordinate } from "@/lib/weather";
+import { buildAirUrl, buildForecastUrl, normalizeWeather, parseAir, parseCoordinate, usableForecast } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,13 +37,12 @@ export async function GET(req: Request): Promise<Response> {
   ]);
 
   const data = forecast ? normalizeWeather(forecast, lat, lon, parseAir(air)) : null;
-  if (data) {
+  const fallback = lastGood.get(cacheKey);
+  if (data && usableForecast(data, fallback)) {
     lastGood.set(cacheKey, data);
-    // Short shared cache only: at most a few minutes old, never served stale for long.
-    return json(data, { cache: "public, max-age=120, s-maxage=300, stale-while-revalidate=60" });
+    return json(data);
   }
 
-  const fallback = lastGood.get(cacheKey);
-  if (fallback) return json({ ...fallback, stale: true }, { cache: "no-store" });
+  if (fallback && usableForecast(fallback)) return json({ ...fallback, stale: true }, { cache: "no-store" });
   return jsonError("Weather is temporarily unavailable.", 502);
 }

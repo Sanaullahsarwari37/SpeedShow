@@ -21,12 +21,14 @@ export function Chip({ tone = "neutral", icon: Icon, className, children }: { to
 export function SectionIntro({
   id,
   title,
+  icon: Icon,
   aside,
   actions,
   actionsClassName,
 }: {
   id: string;
   title: string;
+  icon?: LucideIcon;
   aside?: React.ReactNode;
   actions?: React.ReactNode;
   actionsClassName?: string;
@@ -34,7 +36,8 @@ export function SectionIntro({
   return (
     <div data-reveal="" className="mb-4 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-center lg:justify-between">
       <div>
-        <h2 id={id} className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+        <h2 id={id} className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+          {Icon && <Icon aria-hidden="true" className="size-6 text-primary sm:size-7" />}
           {title}
         </h2>
       </div>

@@ -23,34 +23,34 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   /* Radius scale: panel → tile → control */
-  --radius-panel: 1.65rem;
+  --radius-panel: 1.35rem;
   --radius-control: 0.75rem;
-  --radius-tile: 1.1rem;
+  --radius-tile: 1rem;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- Tokens: light by default, dark under `.dark`. Colour only where it carries data. ---------- */
 :root {
-  --background: #f3f7fa;
+  --background: #f2f5fc;
   --foreground: #10233b;
-  --primary: #006d76;
+  --primary: #234fc9;
   --primary-foreground: #ffffff;
   --muted: #102e4e0a;
   --muted-foreground: #41566e;
-  --accent: #00898f14;
+  --accent: #3466ff14;
   --border: #1437581c;
-  --ring: #00838e;
+  --ring: #325bda;
   --surface: #ffffff;
   --edge: rgba(255, 255, 255, 0.7);
   --card-shadow: 0 4px 18px -10px #1b526f26;
   --frost: #ffffffbc;
   --heading-from: #10233b;
   --heading-to: #34536a;
-  --btn-hover: #005861;
-  --aura-left: #56e4d780;
-  --aura-right: #a293ff77;
-  --aura-base: #81c4ff69;
-  --panel: #ffffffa8;
+  --btn-hover: #193ca8;
+  --aura-left: #93c5fd66;
+  --aura-right: #b9b6ff57;
+  --aura-base: #97e6ff44;
+  --panel: #ffffffd9;
   --inset: #ffffff73;
   --blur: 24px;
   /* Form controls need a 3:1 edge against the page (WCAG 1.4.11). */
@@ -69,27 +69,27 @@
 }
 
 .dark {
-  --background: #08111d;
+  --background: #080f20;
   --foreground: #eff7ff;
-  --primary: #5ee2d6;
-  --primary-foreground: #062531;
+  --primary: #87caff;
+  --primary-foreground: #081831;
   --muted: #a4c7f00d;
   --muted-foreground: #b8cbe2;
-  --accent: #45dfd618;
+  --accent: #6ab7ff1c;
   --border: #b1daff30;
-  --ring: #5ee2d6;
+  --ring: #87caff;
   --surface: #101e2e;
   --edge: #c0e6ff0d;
   --card-shadow: 0 5px 18px -12px #0006;
   --frost: #0c1827cc;
   --heading-from: #ffffff;
   --heading-to: #a1a1aa;
-  --btn-hover: #96f3e9;
-  --aura-left: #008f9570;
-  --aura-right: #6348cd78;
-  --aura-base: #1356a469;
-  --panel: #0e1c32ba;
-  --inset: #f0fbff0a;
+  --btn-hover: #bae1ff;
+  --aura-left: #0757a257;
+  --aura-right: #533bc04a;
+  --aura-base: #136da439;
+  --panel: #101d36d9;
+  --inset: #b8ceff12;
   --input-border: #637a93;
   --popover-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --shimmer: rgba(255, 255, 255, 0.08);
@@ -403,26 +403,6 @@
   animation: swap-in 0.55s var(--ease-out-expo) both;
 }
 
-/* ---------- Scroll progress hairline in the header ---------- */
-@keyframes progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-.scroll-progress {
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-@supports (animation-timeline: scroll()) {
-  .scroll-progress {
-    animation: progress linear both;
-    animation-timeline: scroll(root);
-  }
-}
-
 .precip {
   position: absolute;
   inset: 0;
@@ -491,9 +471,6 @@
   .precip {
     display: none;
   }
-  .scroll-progress {
-    display: none;
-  }
 }
 
 /* Windows High Contrast / forced colours: gradient text would be invisible, decorative effects are noise. */
@@ -535,7 +512,9 @@
 }
 
 .meter-well {
-  background: radial-gradient(circle at 50% 45%, var(--accent), transparent 68%);
+  background:
+    radial-gradient(circle, var(--border) 0.8px, transparent 1px) center / 18px 18px,
+    radial-gradient(ellipse at 50% 46%, var(--surface) 12%, var(--accent) 90%);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

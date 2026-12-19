@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
+import { CloudSun, CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
 
 import { LocalClock } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
@@ -55,15 +55,17 @@ function Nowcast({ quarters }: { quarters: WeatherData["nowcast"] }) {
   return (
     <figure className="mt-4 max-w-xs">
       <figcaption className="mb-1.5 text-[0.7rem] font-semibold tracking-wide text-white/75 uppercase">Precipitation · 15 min intervals</figcaption>
-      <div className="flex h-9 items-end gap-1" role="img" aria-label={`Upcoming precipitation, up to ${max.toFixed(1)} mm per 15 minutes`}>
-        {quarters.map((q) => (
-          <span
-            key={q.time}
-            data-tip={`${clock(q.time)}: ${q.precip.toFixed(1)} mm`}
-            className="grow-y flex-1 rounded-sm bg-sky-200"
-            style={{ height: `${q.precip > 0.05 ? Math.max(18, (q.precip / scale) * 100) : 6}%`, opacity: q.precip > 0.05 ? 0.9 : 0.25 }}
-          />
-        ))}
+      <div className="flex h-10" role="group" aria-label={`Upcoming precipitation, up to ${max.toFixed(1)} mm per 15 minutes`}>
+        {quarters.map((q) => {
+          const label = `${clock(q.time)}: ${q.precip.toFixed(2)} mm`;
+          return (
+            <button type="button" key={q.time} aria-label={label} data-tip={label} data-tip-toggle=""
+              className="flex flex-1 items-end rounded px-0.5 hover:bg-white/15 focus-visible:outline-white">
+              <span className="grow-y w-full rounded-sm bg-sky-200"
+                style={{ height: `${q.precip > 0 ? Math.max(12, (q.precip / scale) * 100) : 6}%`, opacity: q.precip > 0 ? 0.9 : 0.25 }} />
+            </button>
+          );
+        })}
       </div>
       <div className="mt-1 flex justify-between text-[0.7rem] text-white/80 tabular-nums">
         <span>{clock(quarters[0].time)}</span>
@@ -139,6 +141,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
       <SectionIntro
         id="weather-title"
         title="Local weather"
+        icon={CloudSun}
         actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
         actions={
           <>
@@ -147,7 +150,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto">
               <span className="mr-auto text-sm font-medium text-muted-foreground sm:hidden">Temperature</span>
               <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
-              <Button variant="surface" size="icon" aria-label={isFetching ? "Refreshing weather" : "Refresh weather"} onClick={onRetry} disabled={isFetching}>
+              <Button variant="surface" size="icon" data-tip="Refresh weather" aria-label={isFetching ? "Refreshing weather" : "Refresh weather"} onClick={onRetry} disabled={isFetching}>
                 <RefreshCw className={cn(isFetching && "animate-spin")} />
               </Button>
             </div>
@@ -179,7 +182,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
           <div data-reveal="stagger" className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Now: the one card with the live sky */}
             <div
-              className="sky-panel relative isolate flex min-h-[26rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
+              className="sky-panel relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
               <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
@@ -190,20 +193,20 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               </p>
               <div className="relative z-10 mt-1">
                 <p className="mb-2 text-xs font-medium text-white/90">
-                  {data.stale || isError ? "Last forecast" : "Local conditions"} · {formatClock(isoMinutes(c.time))}
+                  {data.stale || isError ? "Last forecast" : "Open-Meteo forecast"} · {formatClock(isoMinutes(c.time))}
                 </p>
-                <div className="mt-5 flex items-center gap-3">
-                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-ml-3 size-24 drop-shadow-xl sm:size-28" />
+                <div className="my-5 flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xl font-semibold tracking-tight">{c.label ?? desc.label}</h3>
+                    <div className="flex items-baseline text-5xl font-medium tracking-tight tabular-nums sm:text-7xl">
+                      {t(c.temp)}<span className="text-xl sm:text-3xl">{units.toUpperCase()}</span>
+                    </div>
+                    <h3 className="mt-2 text-lg font-semibold tracking-tight sm:text-xl">{c.label ?? desc.label}</h3>
                     <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
                   </div>
-                </div>
-                <div className="mt-2 flex items-baseline gap-1 text-6xl font-light tracking-tight tabular-nums sm:text-7xl">
-                  {t(c.temp)}<span className="text-2xl">{units.toUpperCase()}</span>
+                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="size-24 shrink-0 drop-shadow-xl min-[400px]:size-32 sm:size-40" />
                 </div>
                 {s.today && !data.stale && !isError && (
-                  <div className="mt-4 flex max-w-sm items-center gap-3 text-sm font-medium tabular-nums">
+                  <div className="mt-4 flex items-center gap-3 text-sm font-medium tabular-nums">
                     <span>Low {t(s.today.min)}</span>
                     <div className="relative h-2 flex-1 rounded-full" style={{ background: tempGradient(s.today.min, s.today.max) }}
                       role="img" aria-label={"Current temperature " + t(c.temp) + " on today's forecast scale"}>
@@ -221,7 +224,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 <Nowcast quarters={data.nowcast ?? []} />
               </div>
               <div className="h-5" />
-              <LocalClock tz={data.timezone} className="tile relative z-10 mt-auto backdrop-blur-md px-4 py-3" />
+              <LocalClock tz={data.timezone} className="rounded-[var(--radius-tile)] border border-white/20 bg-slate-950/40 relative z-10 mt-auto backdrop-blur-md px-4 py-3" />
             </div>
 
             <div className="lg:col-span-6">

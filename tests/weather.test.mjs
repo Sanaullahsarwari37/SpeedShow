@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { iconName, AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
+import { usableForecast, forecastInstant, iconName, AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
 
 const today = "2026-12-19";
 const at = (time) => ({ time: today + "T" + time });
@@ -81,4 +81,14 @@ test("every supported weather code has daytime, nighttime and reduced-motion art
       }
     }
   }
+});
+
+test("forecast freshness uses the place offset and rejects regressions", () => {
+  const latest = { ...raw, utcOffsetSec: 16200 };
+  const now = Date.parse("2026-12-18T19:45Z");
+  assert.equal(forecastInstant(latest), now);
+  assert.equal(usableForecast(latest, undefined, now), true);
+  assert.equal(usableForecast(latest, undefined, now + 7 * 3600000), false);
+  assert.equal(usableForecast(latest, undefined, now - 3600000), false);
+  assert.equal(usableForecast({ ...latest, current: at("00:00") }, latest, now), false);
 });

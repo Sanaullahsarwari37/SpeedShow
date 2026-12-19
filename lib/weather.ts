@@ -257,10 +257,16 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
   const r = raw as Json;
   const c = r.current as Json | undefined;
   if (!c || !Number.isFinite(Date.parse(s(c.time) + "Z")) || !s(r.timezone)) return null;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: s(r.timezone) });
+  } catch {
+    return null;
+  }
   const required = ["temperature_2m", "weather_code", "relative_humidity_2m", "wind_speed_10m", "wind_direction_10m", "pressure_msl", "cloud_cover", "is_day"];
   if (required.some((key) => nOrNull(c[key]) === null)) return null;
 
   if (n(c.cloud_cover) < 0 || n(c.cloud_cover) > 100 || n(c.relative_humidity_2m) < 0 || n(c.relative_humidity_2m) > 100 || n(c.wind_speed_10m) < 0) return null;
+  if (![0, 1].includes(n(c.is_day)) || n(c.wind_direction_10m) < 0 || n(c.wind_direction_10m) > 360) return null;
   const h = (r.hourly ?? {}) as Json;
   const col = (key: string) => arr(h[key]);
   const hTime = col("time");
@@ -364,5 +370,16 @@ export function forecastWindow(raw: WeatherData, localTime: string): WeatherData
     hourly[0] = { ...hourly[0], temp: c.temp, code: c.code, isDay: c.isDay, windKmh: c.windKmh, windDir: c.windDir, humidity: c.humidity };
   }
   const age = Date.parse(localTime + "Z") - Date.parse(c.time + "Z");
-  return { ...raw, hourly, daily, nowcast, stale: raw.stale || age > 30 * 60_000 };
+  return { ...raw, hourly, daily, nowcast, stale: raw.stale || !Number.isFinite(age) || age < -15 * 60_000 || age > 30 * 60_000 };
+}
+
+/** Compare forecast instants independently of the browser time zone. */
+export function forecastInstant(data: WeatherData): number {
+  return Date.parse(data.current.time + "Z") - data.utcOffsetSec * 1000;
+}
+
+export function usableForecast(data: WeatherData, previous?: WeatherData, now = Date.now()): boolean {
+  const instant = forecastInstant(data);
+  return instant <= now + 15 * 60_000 && instant >= now - 6 * 3600_000 &&
+    (!previous || instant >= forecastInstant(previous));
 }

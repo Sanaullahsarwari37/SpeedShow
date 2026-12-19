@@ -8,7 +8,7 @@ import { Chip, Skeleton } from "@/components/ui/primitives";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import { useCopy } from "@/hooks/use-ui";
 import type { NetworkInfo } from "@/lib/types";
-import { cn, flagEmoji, joinParts } from "@/lib/utils";
+import { cn, joinParts } from "@/lib/utils";
 
 interface Props {
   data: NetworkInfo | undefined;
@@ -121,9 +121,6 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
               {data.org && data.org !== data.isp ? <span className="block truncate text-xs font-normal text-muted-foreground">{data.org}</span> : null}
             </Cell>
             <Cell icon={MapPin} label="Approx. location (from IP)">
-              <span aria-hidden="true" className="me-1.5">
-                {flagEmoji(data.countryCode)}
-              </span>
               {joinParts([data.city, data.region, data.country]) || "Unknown"}
             </Cell>
             <Cell icon={Clock} label="Time zone">
