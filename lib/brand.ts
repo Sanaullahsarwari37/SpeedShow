@@ -8,11 +8,11 @@
  */
 
 export const BRAND_COLORS = {
-  tile: "#0c0c10",
-  tileTop: "#18181d",
-  from: "#22d3ee",
-  via: "#6366f1",
-  to: "#a855f7",
+  tile: "#08111d",
+  tileTop: "#18314a",
+  from: "#5ee2d6",
+  via: "#38bdf8",
+  to: "#a78bfa",
 } as const;
 
 export const MARK = {

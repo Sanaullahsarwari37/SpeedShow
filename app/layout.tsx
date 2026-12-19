@@ -10,27 +10,16 @@ import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
+  metadataBase: new URL(siteConfig.url ?? "http://localhost:3000"),
   title: { default: siteConfig.title, template: `%s | ${siteConfig.name}` },
   description: siteConfig.description,
   applicationName: siteConfig.name,
-  keywords: [...siteConfig.keywords],
-  authors: [{ name: siteConfig.author }, { name: siteConfig.brand, url: siteConfig.url }],
+  authors: [{ name: siteConfig.author }, { name: siteConfig.brand, url: siteConfig.url ?? undefined }],
   creator: siteConfig.author,
   publisher: siteConfig.brand,
   category: "technology",
-  alternates: { canonical: "/" },
   formatDetection: { email: false, address: false, telephone: false },
-  openGraph: {
-    type: "website",
-    url: "/",
-    siteName: siteConfig.name,
-    title: siteConfig.title,
-    description: siteConfig.description,
-    locale: siteConfig.locale,
-  },
-  twitter: { card: "summary_large_image", title: siteConfig.title, description: siteConfig.description },
-  robots: {
+  robots: siteConfig.preview ? { index: false, follow: false } : {
     index: true,
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },

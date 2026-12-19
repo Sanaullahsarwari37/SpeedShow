@@ -135,7 +135,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const c = data?.current;
 
   return (
-    <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-4 pt-6 sm:pt-10">
+    <div className="lazy-section">
       <SectionIntro
         id="weather-title"
         title="Weather"
@@ -270,6 +270,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
           </p>
         </>
       )}
-    </section>
+    </div>
   );
 }

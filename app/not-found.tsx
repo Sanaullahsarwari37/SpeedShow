@@ -4,7 +4,13 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 import { buttonClass } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Page not found", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Page not found",
+  description: "This SpeedShow page could not be found.",
+  robots: { index: false },
+  openGraph: { images: [] },
+  twitter: { images: [] },
+};
 
 export default function NotFound() {
   return (

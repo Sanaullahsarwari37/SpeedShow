@@ -135,7 +135,7 @@ export function SpeedTest() {
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <Surface as="div" className="rise-in lg:col-span-12">
           <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-5">
-            <h1 className="text-sm font-semibold tracking-tight sm:text-lg">Speed test</h1>
+            <h1 className="text-base font-semibold tracking-tight sm:text-xl"><span className="max-[360px]:sr-only">Internet </span>Speed Test</h1>
             <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
           </div>
           <div className="grid items-center gap-5 px-4 pb-6 sm:px-7 md:grid-cols-2 md:gap-8 lg:px-12">
@@ -206,21 +206,23 @@ export function SpeedTest() {
       </section>
 
       {/* ───────────── Weather & local time ───────────── */}
-      <WeatherCard
-        data={weather.data}
-        isLoading={(!place && network.isPending) || weather.isLoading}
-        isError={weather.isError}
-        isFetching={weather.isFetching}
-        placeLabel={placeLabel}
-        hasLocation={hasLocation}
-        custom={place !== null}
-        precise={place?.precise === true}
-        onSelectPlace={setPlace}
-        near={near}
-        onRetry={retryWeather}
-        units={units}
-        onUnits={setUnits}
-      />
+      <section id="weather" aria-label="Weather" className="scroll-mt-4 pt-6 sm:pt-10">
+        <WeatherCard
+          data={weather.data}
+          isLoading={(!place && network.isPending) || weather.isLoading}
+          isError={weather.isError}
+          isFetching={weather.isFetching}
+          placeLabel={placeLabel}
+          hasLocation={hasLocation}
+          custom={place !== null}
+          precise={place?.precise === true}
+          onSelectPlace={setPlace}
+          near={near}
+          onRetry={retryWeather}
+          units={units}
+          onUnits={setUnits}
+        />
+      </section>
 
       {/* ───────────── Connection ───────────── */}
       <section id="network" aria-label="Network" className="scroll-mt-4 pt-6 sm:pt-10">

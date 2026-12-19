@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import type { GeoPlace, NetworkInfo, WeatherData } from "@/lib/types";
 
@@ -45,7 +45,7 @@ export interface LatLon {
   lon: number;
 }
 
-/** Debounced place search. Keeps the previous list visible while typing; `near` ranks nearby places first. */
+/** Debounced place search. `near` ranks nearby places first. */
 export function useGeocode(query: string, near?: LatLon | null) {
   const [debounced, setDebounced] = useState(query.trim());
   useEffect(() => {
@@ -61,7 +61,6 @@ export function useGeocode(query: string, near?: LatLon | null) {
       (await fetchJson<{ results: GeoPlace[] }>(`/api/geocode?q=${encodeURIComponent(debounced)}${bias}`, signal)).results,
     enabled: debounced.length >= 2,
     staleTime: 60 * MIN,
-    placeholderData: keepPreviousData,
     retry: 0,
   });
   return { ...result, debounced };

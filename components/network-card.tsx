@@ -8,7 +8,7 @@ import { Chip, Skeleton } from "@/components/ui/primitives";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import { useCopy } from "@/hooks/use-ui";
 import type { NetworkInfo } from "@/lib/types";
-import { cn, cssVars, flagEmoji, joinParts } from "@/lib/utils";
+import { cn, flagEmoji, joinParts } from "@/lib/utils";
 
 interface Props {
   data: NetworkInfo | undefined;
@@ -34,7 +34,7 @@ function Cell({ icon: Icon, label, children }: { icon: LucideIcon; label: string
 
 /** Your public IP as the headline, then provider, network, location and time zone. */
 export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, isError, isFetching, onRetry }: Props) {
-  const [hidden, setHidden] = React.useState(false);
+  const [hidden, setHidden] = React.useState(true);
   const [copied, copy] = useCopy();
 
   return (
@@ -92,8 +92,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
             <p className="text-xs text-muted-foreground">Public IP address</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
               <span
-                className="value-gradient font-mono text-2xl font-semibold tracking-tight break-all sm:text-[1.75rem]"
-                style={cssVars({ "--from": "var(--m-download-from)", "--to": "var(--m-upload-from)" })}
+                className="text-foreground font-mono text-2xl font-semibold tracking-tight break-all sm:text-[1.75rem]"
               >
                 {hidden ? data.ip.replace(/[0-9a-f]/gi, "•") : data.ip}
               </span>

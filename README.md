@@ -15,6 +15,8 @@ npm run build && npm start
 
 Node 20.9+. Set `NEXT_PUBLIC_SITE_URL=https://your-domain.com` in production (canonical URLs, sitemap, Open Graph).
 
+Before deploying, set `NEXT_PUBLIC_SITE_URL` to the public origin and rebuild. Vercel can supply `VERCEL_PROJECT_PRODUCTION_URL` automatically. With no configured origin the app omits absolute canonical links, structured data and sitemap entries to avoid publishing localhost URLs. Vercel previews request no indexing.
+
 ## How the test works
 
 The browser sends ten idle probes to Cloudflare after a warm-up. At least three must succeed. Ping is the median and jitter is the mean absolute change between successive successful probes.
@@ -70,10 +72,10 @@ lib/                 theme (metric labels/colours/tones), svg (chart paths), spe
 
 ## Design system
 
-- **One metric config** (`lib/theme.ts`): label, icon and colours for download, upload, ping, loaded ping and jitter. The readout, tiles and chart all read from it.
+- **Metric colors and icons** (`lib/theme.ts`): label, icon and colours for download, upload, ping, loaded ping and jitter. The readout, tiles and chart all read from it.
 - **Brand mark** (`lib/brand.ts`): one definition of the gauge logo. `<LogoMark>`, `app/icon.svg` (generated from `markSvg()`), the Apple icon, the PWA icons (`/pwa-icon/192|512|maskable`, rendered at build time) and the social card all use it. No hand-made PNGs.
 - **Dark only**: one token set at the top of `app/globals.css` (no theme toggle, no `next-themes`).
-- **Surfaces** are Tailwind 4 utilities in `app/globals.css`: `glass` (cards), `console` (speed and chart panels), `tile` (on sky/console), `glass-soft`. Radius scale: `--radius-panel` and `--radius-tile`.
+- **Surfaces** are Tailwind 4 utilities in `app/globals.css`: `glass` (cards), `tile` (weather overlay), `glass-soft`. Radius scale: `--radius-panel` and `--radius-tile`.
 - **`<Surface>` + `<SurfaceHeader>`** render every card the same way; `<SectionHeading>`, `<Chip>`, `<IconTile>` cover the repeated bits.
 
 Brand copy: `lib/site.ts`. Colours: tokens at the top of `app/globals.css`.

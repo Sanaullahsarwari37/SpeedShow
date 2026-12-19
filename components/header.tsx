@@ -14,12 +14,12 @@ const NAV = [
 export function Header() {
   return (
     <header className="frosted sticky top-0 z-30 border-x-0 border-t-0">
-      <div className="page-width flex h-16 items-center justify-between gap-2 lg:grid md:h-20 lg:grid-cols-[1fr_auto_1fr]">
+      <div className="page-width grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-2 sm:h-20 sm:grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" className="flex w-fit items-center gap-2 rounded-lg" aria-label={siteConfig.name + " home"}>
           <LogoMark id="hdr" className="size-8 sm:size-9" />
-          <span className="text-lg font-semibold tracking-tight max-[439px]:hidden sm:text-xl">{siteConfig.name}</span>
+          <span className="text-lg font-semibold tracking-tight sm:text-xl">{siteConfig.name}</span>
         </Link>
-        <nav aria-label="Primary">
+        <nav aria-label="Primary" className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-self-center">
           <NavLinks items={NAV} />
         </nav>
         <ThemeSwitch className="justify-self-end" />

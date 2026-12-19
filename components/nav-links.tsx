@@ -16,38 +16,41 @@ export interface NavItem {
 
 /**
  * Header links that highlight the section currently in view.
- * Text labels from `md` up; icon buttons with the same accessible names on smaller screens.
+ * Every link keeps its text label on small screens.
  */
 export function NavLinks({ items }: { items: readonly NavItem[] }) {
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
     const ids = items.map((i) => i.href.split("#")[1]).filter(Boolean);
-    const seen = new Map<string, boolean>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting);
-        // The first section (in page order) whose band crosses the reading line wins.
-        setActive(ids.find((id) => seen.get(id)) ?? null);
-      },
-      { rootMargin: "-35% 0px -55% 0px" },
-    );
-    const observe = () =>
-      ids.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) io.observe(el);
-      });
-    observe();
-    // Weather renders after hydration; pick it up when it appears.
-    const t = setTimeout(observe, 1500);
+    const sections = ids.flatMap((id) => document.getElementById(id) ?? []);
+    if (!sections.length) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const line = Math.max(130, window.innerHeight * 0.3);
+      const current = bottom ? sections.at(-1) : sections.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
+      setActive(current?.id ?? null);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const observer = new ResizeObserver(schedule);
+    sections.forEach((el) => observer.observe(el));
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    update();
     return () => {
-      clearTimeout(t);
-      io.disconnect();
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
     };
   }, [items]);
 
   return (
-    <ul className="flex items-center gap-0.5 md:gap-2">
+    <ul className="flex items-center justify-between gap-0.5 md:gap-2">
       {items.map((n) => {
         const on = active !== null && n.href.endsWith(`#${active}`);
         const Icon = ICONS[n.icon];
@@ -58,12 +61,12 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
               aria-current={on ? "location" : undefined}
               title={n.label}
               className={cn(
-                "relative flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors duration-300 md:px-3.5",
+                "relative flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-control px-2 text-xs font-medium transition-colors sm:gap-2 md:px-3.5 md:text-sm",
                 on ? "bg-accent text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
-              <Icon className="size-4" aria-hidden="true" />
-              <span className="max-md:sr-only">{n.label}</span>
+              <Icon className="size-4 max-[365px]:hidden" aria-hidden="true" />
+              <span>{n.label}</span>
             </a>
           </li>
         );

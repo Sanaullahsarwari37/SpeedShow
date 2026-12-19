@@ -25,10 +25,14 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
   const [active, setActive] = React.useState(0);
   const listId = React.useId();
   const { data, isFetching, isError, debounced } = useGeocode(q, near);
-  const results = data ?? [];
-  const showList = open && q.trim().length >= 2 && debounced.length >= 2;
+  const results = debounced === q.trim() ? data ?? [] : [];
+  const showList = open && q.trim().length >= 2 && debounced === q.trim();
 
   React.useEffect(() => setActive(0), [data]);
+
+  React.useEffect(() => {
+    if (showList) document.getElementById(listId + "-" + active)?.scrollIntoView({ block: "nearest" });
+  }, [showList, active, listId]);
 
   const pick = (p: GeoPlace | null) => {
     onSelect(p);
@@ -77,7 +81,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setOpen(true);
-      setActive((i) => Math.min(results.length - 1, i + 1));
+      setActive((i) => Math.max(0, Math.min(results.length - 1, i + 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(0, i - 1));
@@ -102,7 +106,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           role="combobox"
           aria-label="Search any country, province, district, city or village for its weather and local time"
           aria-expanded={showList}
-          aria-controls={listId}
+          aria-controls={showList ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
           autoComplete="off"
@@ -120,7 +124,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           onKeyDown={onKeyDown}
           className={cn(
             SKY_CONTROL,
-            "h-10 w-full appearance-none rounded-full ps-10 pe-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
+            "h-10 w-full appearance-none rounded-control ps-10 pe-10 text-[16px] placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden",
           )}
         />
         {isFetching ? (

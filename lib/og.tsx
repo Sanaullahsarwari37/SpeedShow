@@ -7,7 +7,7 @@ import { siteConfig } from "@/lib/site";
 export const ogSize = { width: 1200, height: 630 };
 
 const CHIPS = [
-  { label: "Download", color: "#22d3ee" },
+  { label: "Download", color: "#5ee2d6" },
   { label: "Upload", color: "#a78bfa" },
   { label: "Ping", color: "#34d399" },
   { label: "Bufferbloat", color: "#fbbf24" },
@@ -26,8 +26,8 @@ export function renderOgImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 80,
-          color: "#fafafa",
-          background: "radial-gradient(ellipse 900px 420px at 50% -80px, rgba(255,255,255,0.09), transparent 70%), #09090b",
+          color: "#eff7ff",
+          background: "radial-gradient(ellipse 900px 420px at 50% -80px, rgba(255,255,255,0.09), transparent 70%), #08111d",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
@@ -35,13 +35,13 @@ export function renderOgImage() {
           <img src={mark} width={84} height={84} alt="" />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1 }}>{siteConfig.name}</div>
-            <div style={{ fontSize: 22, color: "#a1a1aa", display: "flex" }}>{`by ${siteConfig.brand}`}</div>
+            <div style={{ fontSize: 22, color: "#a7bbcf", display: "flex" }}>{`by ${siteConfig.brand}`}</div>
           </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 92, fontWeight: 700, lineHeight: 1.02, letterSpacing: -3, display: "flex" }}>Internet speed test,</div>
-          <div style={{ fontSize: 92, fontWeight: 700, lineHeight: 1.02, letterSpacing: -3, color: "#a1a1aa", display: "flex" }}>instantly.</div>
+          <div style={{ fontSize: 92, fontWeight: 700, lineHeight: 1.02, letterSpacing: -3, display: "flex" }}>Internet speed test</div>
+          <div style={{ fontSize: 48, fontWeight: 500, lineHeight: 1.4, letterSpacing: -1, color: "#5ee2d6", display: "flex" }}>Check your connection in seconds.</div>
         </div>
 
         <div style={{ display: "flex", gap: 14 }}>

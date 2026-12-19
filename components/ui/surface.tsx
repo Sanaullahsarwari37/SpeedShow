@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 const VARIANT = {
   glass: "glass",
-  console: "console",
   soft: "glass-soft",
 } as const;
 

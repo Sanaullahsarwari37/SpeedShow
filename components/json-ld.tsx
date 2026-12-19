@@ -1,6 +1,6 @@
 import { absoluteUrl, siteConfig } from "@/lib/site";
 
-const id = (frag: string) => `${siteConfig.url}/#${frag}`;
+const id = (frag: string) => absoluteUrl("/#" + frag);
 
 /** Render any schema.org object safely (escapes "<" as the Next.js docs recommend). */
 export function JsonLdScript({ data }: { data: object }) {
@@ -9,6 +9,7 @@ export function JsonLdScript({ data }: { data: object }) {
 
 /** Structured data for the home page: organisation, site and app. */
 export function HomeJsonLd() {
+  if (!siteConfig.url) return null;
   return (
     <JsonLdScript
       data={{
@@ -18,13 +19,13 @@ export function HomeJsonLd() {
             "@type": "Organization",
             "@id": id("organization"),
             name: siteConfig.brand,
-            url: siteConfig.url,
-            logo: absoluteUrl("/icons/icon-512.png"),
+            url: absoluteUrl(),
+            logo: absoluteUrl("/pwa-icon/512"),
           },
           {
             "@type": "WebSite",
             "@id": id("website"),
-            url: siteConfig.url,
+            url: absoluteUrl(),
             name: siteConfig.name,
             description: siteConfig.description,
             inLanguage: "en",
@@ -34,7 +35,7 @@ export function HomeJsonLd() {
             "@type": "WebApplication",
             "@id": id("app"),
             name: `${siteConfig.name} Internet Speed Test`,
-            url: siteConfig.url,
+            url: absoluteUrl(),
             description: siteConfig.description,
             applicationCategory: "UtilitiesApplication",
             operatingSystem: "Any",
