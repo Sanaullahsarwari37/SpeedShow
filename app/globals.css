@@ -118,7 +118,7 @@
   }
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 5.5rem;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
@@ -135,7 +135,7 @@
   }
   button:enabled, summary { cursor: pointer; }
   @media (max-width: 639px) {
-    html { scroll-padding-top: 7rem; }
+    html { scroll-padding-top: 8rem; }
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 30%, transparent);
@@ -514,9 +514,7 @@
 }
 
 .meter-well {
-  background:
-    radial-gradient(circle, var(--border) 0.8px, transparent 1px) center / 18px 18px,
-    radial-gradient(ellipse at 50% 46%, var(--surface) 12%, var(--accent) 90%);
+  background: radial-gradient(ellipse at 50% 46%, var(--surface) 12%, var(--accent) 90%);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

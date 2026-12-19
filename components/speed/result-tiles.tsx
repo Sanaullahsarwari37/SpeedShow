@@ -5,7 +5,7 @@ import * as React from "react";
 import { Hint } from "@/components/ui/tooltip";
 import { Timer } from "lucide-react";
 
-import { Chip, LiveDot } from "@/components/ui/primitives";
+import { Chip } from "@/components/ui/primitives";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import type { TestState } from "@/hooks/use-speed-test";
@@ -26,14 +26,13 @@ export function UnitSwitch({ unit, onChange }: { unit: RateUnit; onChange: (u: R
   return <SegmentedControl label="Speed unit" options={RATE_OPTIONS} value={unit} onChange={onChange} className="me-1" />;
 }
 
-function Small({ metric, value, note, active }: { metric: MetricKey; value: string; note?: string; active?: boolean }) {
+function Small({ metric, value, note }: { metric: MetricKey; value: string; note?: string }) {
   const m = METRICS[metric];
   return (
     <div className="min-w-0 px-3 py-4 sm:px-6">
       <dt className={LABEL}>
         <m.icon className={cn("size-3.5", m.text)} aria-hidden="true" />
         {"short" in m ? m.short : m.label}
-        {active ? <LiveDot className={cn("ms-0.5", m.text)} /> : null}
       </dt>
       <dd className="mt-1.5 flex items-baseline gap-1">
         <span className="font-mono text-xl sm:text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
@@ -65,10 +64,10 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
         }
       />
       <dl className="grid grid-cols-3 divide-x divide-border">
-        <Small metric="ping" note="Idle" value={formatMs(state.latency)} active={state.phase === "latency"} />
+        <Small metric="ping" note="Idle" value={formatMs(state.latency)} />
         {state.liveLoaded != null ? (
           // Live: ping taken right now while the line is saturated.
-          <Small metric="loaded" value={formatMs(state.liveLoaded)} note={`${state.phase === "upload" ? "↑ Upload" : "↓ Download"}`} active />
+          <Small metric="loaded" value={formatMs(state.liveLoaded)} note={`${state.phase === "upload" ? "↑ Upload" : "↓ Download"}`} />
         ) : (
           <Small metric="loaded" value={formatMs(worst)} note={loaded.length ? `↓ ${formatMs(state.loadedDown)} · ↑ ${formatMs(state.loadedUp)}` : undefined} />
         )}
@@ -99,7 +98,6 @@ export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit
               <metric.icon className={cn("size-4 shrink-0 sm:size-5", metric.text)} aria-hidden="true" />
               {metric.label}
               <Hint label={metric.label} text={HELP[key]} />
-              {active && <LiveDot className={cn(metric.text, "max-sm:hidden")} />}
             </dt>
             <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl lg:text-3xl">
               {value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}

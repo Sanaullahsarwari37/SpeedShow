@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CloudSun, CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
+import { CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
 
 import { LocalClock } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
@@ -121,7 +121,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
     <div className="lazy-section">
       <div className="mb-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mb-5 md:grid-cols-[1fr_minmax(18rem,26rem)_auto]">
         <h2 id="weather-title" className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          <CloudSun className="size-6 text-primary sm:size-7" aria-hidden="true" />
           Weather
         </h2>
         <PlaceSearch onSelect={(place) => { setSelectedDate(null); onSelectPlace(place); }} custom={custom} near={near}

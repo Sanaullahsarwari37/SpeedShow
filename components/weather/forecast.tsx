@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, Clock3, Snowflake, Thermometer, Umbrella, Wind } from "lucide-react";
+import { CalendarDays, Clock3, Thermometer, Umbrella, Wind } from "lucide-react";
 
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
@@ -36,18 +36,41 @@ function chanceLabel(chance: number | null) {
   return chance == null ? "Precipitation chance unavailable" : chance + "% precipitation";
 }
 
+/** Six branches with forked tips, sized for the hourly forecast. */
+function Crystal({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} strokeWidth="1.7">
+      {[0, 60, 120, 180, 240, 300].map((angle) => (
+        <path key={angle} transform={`rotate(${angle})`} d="M0 0V-6.5M-1.9-5.6 0-3.8 1.9-5.6" />
+      ))}
+    </g>
+  );
+}
+
 /** Large solid marks stay legible at the compact hourly and daily sizes. */
 function ForecastSymbol({ code, isDay = true }: { code: number; isDay?: boolean }) {
+  const cloud = useSvgId("forecast-cloud");
   const type = precipitationType(code);
   if (!type) return <WeatherIcon code={code} isDay={isDay} className="size-14 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />;
   const snow = type === "Snow" || type === "Freezing";
   return (
     <span className="flex h-14 flex-col items-center justify-center" aria-hidden="true">
-      <svg viewBox="0 0 48 42" className="h-10 w-12 overflow-visible" fill="none">
-        <path d="M11 23a8 8 0 0 1 0-16 12 12 0 0 1 22 3 7 7 0 1 1 3 13Z"
-          className="fill-slate-200 stroke-slate-500 dark:fill-slate-100 dark:stroke-slate-300" strokeWidth="1.4" />
-        {snow && <Snowflake x={type === "Snow" ? 14 : 8} y={22} width={20} height={20}
-          strokeWidth={2.5} className="text-cyan-800 dark:text-cyan-200" />}
+      <svg viewBox="0 0 48 42" className="h-10 w-12 overflow-visible drop-shadow-[0_1px_1px_#16356525]" fill="none">
+        <defs>
+          <linearGradient id={cloud} x1="0.35" y1="0" x2="0.6" y2="1">
+            <stop stopColor="#fff" />
+            <stop offset=".52" stopColor="#e7f2ff" />
+            <stop offset="1" stopColor="#a6bfdf" />
+          </linearGradient>
+        </defs>
+        <path d="M11 22a8 8 0 1 1 2-15.75C18-3 33 0 34 9a6.6 6.6 0 1 1 2 13Z"
+          fill={`url(#${cloud})`} className="stroke-slate-400 dark:stroke-blue-100" strokeWidth=".8" />
+        {snow && (
+          <g className="stroke-cyan-700 dark:stroke-cyan-200" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <Crystal x={type === "Snow" ? 15 : 18} y={30} />
+            {type === "Snow" && <Crystal x={32} y={35} />}
+          </g>
+        )}
         {type === "Hail" ? (
           <g className="fill-indigo-600 dark:fill-indigo-200">
             <circle cx="14" cy="30" r="3.5" /><circle cx="24" cy="36" r="3.5" /><circle cx="34" cy="30" r="3.5" />

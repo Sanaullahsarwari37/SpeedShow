@@ -1,17 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CloudSun, Gauge, Network, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-
-/** Icons are named, not passed, because the header is a server component. */
-const ICONS = { speed: Gauge, weather: CloudSun, network: Network } satisfies Record<string, LucideIcon>;
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: keyof typeof ICONS;
 }
 
 /**
@@ -30,7 +25,7 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
       frame = 0;
       const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
       const line = Math.max(130, window.innerHeight * 0.3);
-      const current = bottom ? sections.at(-1) : sections.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
+      const current = window.scrollY < 8 ? sections[0] : bottom ? sections.at(-1) : sections.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
       setActive(current?.id ?? null);
     };
     const schedule = () => {
@@ -50,21 +45,19 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
   }, [items]);
 
   return (
-    <ul className="flex items-center justify-between gap-0.5 md:gap-2">
+    <ul className="grid grid-cols-3 gap-0.5 rounded-full bg-muted p-1 sm:flex sm:items-center sm:gap-1">
       {items.map((n) => {
         const on = active !== null && n.href.endsWith(`#${active}`);
-        const Icon = ICONS[n.icon];
         return (
           <li key={n.href}>
             <a
               href={n.href}
               aria-current={on ? "location" : undefined}
               className={cn(
-                "relative flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-control px-1 sm:px-2 text-xs font-medium transition-colors sm:gap-2 md:px-3.5 md:text-sm",
+                "flex min-h-10 items-center justify-center rounded-full px-1 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3 md:px-5 md:text-sm",
                 on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
-              <Icon className="size-4 max-[365px]:size-3" aria-hidden="true" />
               <span>{n.label}</span>
             </a>
           </li>

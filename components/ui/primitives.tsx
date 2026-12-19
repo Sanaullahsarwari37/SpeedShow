@@ -14,16 +14,6 @@ export function Chip({ tone = "neutral", icon: Icon, className, children }: { to
   );
 }
 
-/** Small "live" pulse dot. */
-export function LiveDot({ className, on = true }: { className?: string; on?: boolean }) {
-  return (
-    <span className={cn("relative flex size-1.5", className)} aria-hidden="true">
-      {on ? <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" /> : null}
-      <span className="relative inline-flex size-1.5 rounded-full bg-current" />
-    </span>
-  );
-}
-
 export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return <div aria-hidden="true" style={style} className={cn("skeleton relative overflow-hidden rounded-lg bg-foreground/[0.07]", className)} />;
 }

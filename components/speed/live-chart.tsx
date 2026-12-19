@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-import { LiveDot } from "@/components/ui/primitives";
 import type { Direction, SeriesPoint } from "@/hooks/use-live";
 import { useSvgId } from "@/hooks/use-ui";
 import { formatRate, type RateUnit } from "@/lib/format";
@@ -28,13 +27,10 @@ export const LiveChart = React.memo(function LiveChart({ series, live, unit }: {
     H - BOX.bottom - p.mbps / max * (H - BOX.top - BOX.bottom),
   ]);
   const lineFor = (dir: Direction): Point[] => pts.filter((_, i) => series[i].phase === dir);
-  const tip = pts[pts.length - 1];
-  const tipColor = METRICS[series[series.length - 1]?.phase ?? "download"].ink.from;
 
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <LiveDot on={live} className={live ? METRICS[series.at(-1)?.phase ?? "download"].text : "text-muted-foreground"} />
         {live ? "Live throughput" : "Throughput"}
         <span className="ml-auto tabular-nums">{(duration / 1000).toFixed(1)} s</span>
       </div>
@@ -56,7 +52,7 @@ export const LiveChart = React.memo(function LiveChart({ series, live, unit }: {
           </defs>
           {GRID.map((g) => {
             const y = BOX.top + (H - BOX.top - BOX.bottom) * g;
-            return <line key={g} x1="0" x2={W} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="4 8" vectorEffect="non-scaling-stroke" />;
+            return <line key={g} x1="0" x2={W} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.1" vectorEffect="non-scaling-stroke" />;
           })}
           {DIRS.map((d) => {
             const p = lineFor(d);
@@ -69,13 +65,6 @@ export const LiveChart = React.memo(function LiveChart({ series, live, unit }: {
             );
           })}
         </svg>
-        {live && tip ? (
-          <span
-            aria-hidden="true"
-            className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-[var(--surface)] shadow-[0_0_12px_currentColor]"
-            style={{ left: `${(tip[0] / W) * 100}%`, top: `${(tip[1] / H) * 100}%`, borderColor: tipColor, color: tipColor }}
-          />
-        ) : null}
         {/* Value of each gridline (top = scale maximum) */}
         {series.length
           ? GRID.map((g) => {

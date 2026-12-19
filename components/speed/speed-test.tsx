@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Gauge, Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
+import { Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
 
 import { NetworkCard } from "@/components/network-card";
 import { SpeedReadout } from "@/components/speed/readout";
@@ -135,7 +135,6 @@ export function SpeedTest() {
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <div className="flex items-center justify-between gap-2 lg:col-span-12">
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-3xl">
-            <Gauge className="size-6 text-primary sm:size-7" aria-hidden="true" />
             <span><span className="max-[470px]:sr-only">Internet </span>Speed test</span>
           </h1>
           <UnitSwitch unit={rateUnit} onChange={setRateUnit} />

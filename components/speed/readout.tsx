@@ -49,7 +49,6 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
   const id = useSvgId("dial");
   const eased = useEased(value ?? 0);
   const fraction = dialFraction(eased, unit);
-  const tip = point(fraction, 161);
   const angle = START + fraction * SWEEP;
   const rate = formatRate(value, unit);
   const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
@@ -69,11 +68,9 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
       </g>
       {value != null && (
         <g>
-          <circle cx={tip.x} cy={tip.y} r="9" stroke="var(--surface)" strokeWidth="3" fill={ink.from} />
           <g transform={`rotate(${angle} 220 214)`}>
             <path d="M207 214 L220 208 L346 214 L220 220 Z" fill={ink.from} />
             <circle cx="220" cy="214" r="10" fill="var(--surface)" stroke={ink.from} strokeWidth="3" />
-            <circle cx="220" cy="214" r="4" fill={ink.from} />
           </g>
         </g>
       )}
