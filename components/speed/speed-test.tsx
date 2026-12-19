@@ -14,7 +14,6 @@ import { Chip, SectionIntro } from "@/components/ui/primitives";
 import { Surface } from "@/components/ui/surface";
 import type { Units } from "@/components/weather/weather-card";
 import { WeatherCardSkeleton } from "@/components/weather/weather-skeleton";
-import { useThroughputSeries } from "@/hooks/use-live";
 import { useNetworkInfo, useWeather } from "@/hooks/use-queries";
 import { useSpeedTest } from "@/hooks/use-speed-test";
 import { useStoredState } from "@/hooks/use-stored";
@@ -48,18 +47,14 @@ const isRateUnit = (v: unknown): v is RateUnit => v === "bits" || v === "bytes";
 
 /* ----------------------------- pieces ----------------------------- */
 
-/** The two measured directions; the short latency probe before them is part of "connecting". */
-const STEPS = [
-  { phase: "download", metric: METRICS.download },
-  { phase: "upload", metric: METRICS.upload },
-] as const;
-const ORDER: Phase[] = [...PHASE_ORDER.filter((p) => p !== "latency"), "done"];
+const ORDER: Phase[] = [...PHASE_ORDER, "done"];
 
 function Steps({ phase }: { phase: Phase }) {
   const at = ORDER.indexOf(phase);
   return (
-    <ol className="relative mx-auto flex max-w-[13rem] items-center gap-1.5" aria-label="Test progress">
-      {STEPS.map(({ phase: id, metric: m }, i) => {
+    <ol className="relative mx-auto flex w-full max-w-sm items-center gap-1.5" aria-label="Test progress">
+      {PHASE_ORDER.map((id, i) => {
+        const m = METRICS[id === "latency" ? "ping" : id];
         const active = at === i;
         const done = at > i;
         const Icon = done ? Check : m.icon;
@@ -69,9 +64,10 @@ function Steps({ phase }: { phase: Phase }) {
             aria-current={active ? "step" : undefined}
             aria-label={`${m.label}: ${done ? "done" : active ? "in progress" : "waiting"}`}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1 rounded-full border px-2 py-1.5 text-[0.7rem] font-medium transition-colors duration-300",
+              "flex flex-1 items-center justify-center gap-1 rounded-full border px-1 py-2 text-[0.7rem] font-medium transition-colors duration-300",
+              active && m.text,
               active
-                ? "border-foreground/25 bg-foreground/[0.07] text-foreground shadow-sm"
+                ? "border-current bg-surface shadow-sm"
                 : done
                   ? "border-border bg-foreground/[0.04] text-foreground"
                   : "border-border text-muted-foreground",
@@ -108,20 +104,17 @@ export function SpeedTest() {
   });
   const { phase, running, result } = state;
   const target = phase === "download" || phase === "upload" ? state.live : phase === "done" ? (state.download ?? 0) : 0;
-  const series = useThroughputSeries(phase, running, state.live);
   const live = running && (phase === "download" || phase === "upload");
 
   // Auto-start like fast.com: download begins as soon as the page is interactive, on any connection (VPN included).
   // A background tab waits until it is shown, so the result isn't throttled by the browser.
-  const autoStarted = React.useRef(false);
   React.useEffect(() => {
     const go = () => {
-      if (autoStarted.current || document.visibilityState === "hidden") return;
-      autoStarted.current = true;
+      if (document.visibilityState === "hidden") return;
+      document.removeEventListener("visibilitychange", go);
       void start();
     };
-    go();
-    if (autoStarted.current) return;
+    if (document.visibilityState !== "hidden") return go();
     void preloadEngine();
     document.addEventListener("visibilitychange", go);
     return () => document.removeEventListener("visibilitychange", go);
@@ -150,7 +143,7 @@ export function SpeedTest() {
 
   const share = async () => {
     if (!result) return;
-    const text = `My internet speed on SpeedShow: ↓ ${speedLabel(result.download)} · ↑ ${speedLabel(result.upload)} · ${formatMs(result.latency)} ms ping`;
+    const text = `My internet speed on SpeedShow: ↓ ${speedLabel(result.download, rateUnit)} · ↑ ${speedLabel(result.upload, rateUnit)} · ${formatMs(result.latency)} ms ping`;
     const url = window.location.origin;
     try {
       if (navigator.share) return await navigator.share({ title: "My SpeedShow result", text, url });
@@ -166,9 +159,9 @@ export function SpeedTest() {
   const serverLabel = colo ? `${coloName(colo)}${km != null ? ` · ${formatDistance(km)}` : ""}` : (result?.server ?? "Cloudflare");
 
   const status = {
-    idle: "Connecting to the nearest server…",
+    idle: "Ready to test your connection",
     download: state.liveLoaded != null ? `Measuring download · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring download speed…",
-    latency: colo ? `Connected to ${serverLabel}` : "Connecting to the nearest test server…",
+    latency: colo ? `Connected to ${serverLabel}` : "Measuring idle latency…",
     upload: state.liveLoaded != null ? `Measuring upload · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring upload speed…",
     done: `Tested via ${serverLabel}`,
     error: "",
@@ -179,7 +172,7 @@ export function SpeedTest() {
       {network.data?.vpn.detected ? (
         <p role="status" className="rise-in mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          VPN detected: results measure the VPN server, not your own line.
+          Possible VPN detected. The test includes the route through your VPN.
         </p>
       ) : null}
 
@@ -190,11 +183,12 @@ export function SpeedTest() {
           variant="console"
           data-running={running}
           data-done={phase === "done"}
-          className="beam rise-in flex flex-col justify-center p-4 sm:p-6 lg:col-span-7 lg:row-span-3"
+          className="beam rise-in flex flex-col justify-between p-4 sm:p-6 lg:col-span-7 lg:row-span-3"
           style={cssVars({ "--d": "0.08s" })}
         >
+          <div aria-hidden="true" className="dial-grid" />
           <Steps phase={phase} />
-          <SpeedGauge mbps={target} phase={phase} unit={rateUnit} className="mt-1" />
+          <SpeedGauge key={phase} mbps={target} phase={phase} unit={rateUnit} className="mt-3" />
 
           <div className="relative mt-2 flex flex-col items-center gap-2.5">
             {running ? (
@@ -207,7 +201,7 @@ export function SpeedTest() {
                 {phase === "idle" ? "Start test" : "Test again"}
               </Button>
             )}
-            <p className="min-h-4 text-center text-xs text-muted-foreground">{status}</p>
+            {status && <p className="min-h-4 text-center text-xs text-muted-foreground">{status}</p>}
             {phase === "error" ? (
               <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
                 <X className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -218,11 +212,15 @@ export function SpeedTest() {
           {/* Screen readers hear each stage once and the final result, not every live figure. */}
           <p className="sr-only" aria-live="polite">
             {phase === "done" && result
-              ? `Test complete. Download ${speedLabel(result.download)}, upload ${speedLabel(result.upload)}, ping ${formatMs(result.latency)} milliseconds.`
+              ? `Test complete. Download ${speedLabel(result.download, rateUnit)}, upload ${speedLabel(result.upload, rateUnit)}, ping ${formatMs(result.latency)} milliseconds.`
               : running
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
+          <div className="relative mt-5 flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
+            <span className="truncate">Cloudflare · {colo ?? "Auto"}</span>
+            <span className="shrink-0 font-mono tabular-nums">{formatBytes(state.bytes)} estimated</span>
+          </div>
         </Surface>
 
         <div className="rise-in lg:col-span-5" style={cssVars({ "--d": "0.16s" })}>
@@ -232,7 +230,7 @@ export function SpeedTest() {
           <LatencyTile state={state} />
         </div>
         <Surface as="div" variant="console" className="rise-in lg:col-span-5" style={cssVars({ "--d": "0.32s" })}>
-          <LiveChart series={series} live={live} />
+          <LiveChart unit={rateUnit} series={state.series} live={live} />
         </Surface>
 
         {rating && result ? (
@@ -255,7 +253,7 @@ export function SpeedTest() {
               </div>
             </div>
             <div className="mt-4 border-t border-border pt-4">
-              <p className="mb-2.5 text-xs font-medium text-muted-foreground">Ready for, per device</p>
+              <p className="mb-2.5 text-xs font-medium text-muted-foreground">Estimated performance per device</p>
               <ReadyFor result={result} />
             </div>
           </Surface>

@@ -581,3 +581,14 @@
     display: none;
   }
 }
+
+/* A quiet instrument grid behind the dial, fading before the controls. */
+.dial-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--foreground) 0.8px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.13;
+  mask-image: radial-gradient(ellipse at center, transparent 16%, black 50%, transparent 75%);
+}

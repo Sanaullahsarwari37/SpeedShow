@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { useEased } from "@/hooks/use-live";
 import { useSvgId } from "@/hooks/use-ui";
-import { formatRate, type RateUnit } from "@/lib/format";
+import { formatRate, speedLabel, type RateUnit } from "@/lib/format";
 import type { Phase } from "@/lib/speedtest";
 import { METRICS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -65,7 +65,7 @@ function scaleMarks(scale: number[]) {
   const steps = scale.length - 1;
   return scale.map((v, i) => {
     const deg = START + (SWEEP * i) / steps;
-    return { label: scaleLabel(v), f: i / steps, l: polar(R + 30, deg), a: polar(R - 18, deg), b: polar(R - 27, deg) };
+    return { value: v, label: scaleLabel(v), f: i / steps, l: polar(R + 30, deg), a: polar(R - 18, deg), b: polar(R - 27, deg) };
   });
 }
 const MARKS = { std: scaleMarks(STD), gig: scaleMarks(GIG) };
@@ -94,7 +94,7 @@ const STYLE: Record<Phase, { from: string; to: string; glow: string; label: stri
 interface Props {
   /** Target speed (Mbps); the gauge eases towards it itself. */
   mbps: number;
-  /** Show the readout in Mbps ("bits") or MB/s ("bytes"); the dial scale stays in Mbps. */
+  /** Show the readout in Mbps ("bits") or MB/s ("bytes"); the dial uses Mbps or MB/s. */
   unit?: RateUnit;
   phase: Phase;
   className?: string;
@@ -108,11 +108,10 @@ export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: ra
   // Multi-gig range once a test passes 1 Gbps; back to the standard dial for the next test.
   const [gig, setGig] = React.useState(false);
   if (!gig && eased > 1000) setGig(true);
-  if (gig && phase === "idle") setGig(false);
   const scale = gig ? GIG : STD;
 
   const measuring = phase === "download" || phase === "upload";
-  const speed = phase === "latency" || phase === "idle" ? 0 : eased;
+  const speed = phase === "latency" || phase === "idle" || phase === "error" ? 0 : eased;
   const fraction = toFraction(speed, scale);
 
   // Peak hold for the current stage (download, then upload).
@@ -127,7 +126,7 @@ export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: ra
   const pk = polar(R + 15, START + SWEEP * peakF);
 
   return (
-    <div className={cn("relative mx-auto aspect-square w-full max-w-84", className)}>
+    <div className={cn("relative mx-auto aspect-square w-full max-w-96", className)}>
       <div aria-hidden="true" className="absolute inset-[8%] rounded-full opacity-40 blur-2xl" style={{ background: `radial-gradient(circle, ${s.glow}30 0%, transparent 70%)` }} />
 
       <svg viewBox="0 0 400 400" className="relative size-full overflow-visible" aria-hidden="true">
@@ -167,7 +166,7 @@ export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: ra
             <g key={m.label}>
               <line x1={m.a.x} y1={m.a.y} x2={m.b.x} y2={m.b.y} stroke={lit ? s.glow : "currentColor"} strokeOpacity={lit ? 1 : 0.45} strokeWidth="2" strokeLinecap="round" />
               <text x={m.l.x} y={m.l.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fillOpacity={lit ? 0.95 : 0.5} fontSize="12" fontWeight={lit ? 700 : 500} className="font-mono tabular-nums">
-                {m.label}
+                {rateUnit === "bytes" ? m.value / 8 : m.label}
               </text>
             </g>
           );
@@ -202,7 +201,7 @@ export const SpeedGauge = React.memo(function SpeedGauge({ mbps, phase, unit: ra
         <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
           <span className={cn("size-1.5 rounded-full", active && "animate-pulse")} style={{ background: s.glow }} />
           {unit}
-          {peakF > 0 ? <span className="tabular-nums">· peak {formatRate(peak.value, rateUnit).value}</span> : null}
+          {peakF > 0 ? <span className="tabular-nums">· peak {speedLabel(peak.value, rateUnit)}</span> : null}
         </span>
       </div>
     </div>

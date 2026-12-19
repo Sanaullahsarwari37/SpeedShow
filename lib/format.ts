@@ -19,16 +19,8 @@ export type RateUnit = "bits" | "bytes";
 /** Mbps → value + unit in the chosen system: Kbps/Mbps/Gbps or KB/s/MB/s/GB/s (1 byte = 8 bits). */
 export function formatRate(mbps: number | null | undefined, unit: RateUnit): { value: string; unit: string } {
   if (unit === "bits") return formatSpeed(mbps);
-  const MBps = mbps == null || !Number.isFinite(mbps) || mbps <= 0 ? 0 : mbps / 8;
-  if (MBps <= 0) return { value: "0", unit: "MB/s" };
-  if (MBps < 0.9995) {
-    const KBps = MBps * 1000;
-    return { value: KBps >= 100 ? KBps.toFixed(0) : KBps.toFixed(1), unit: "KB/s" };
-  }
-  if (MBps >= 1000) return { value: (MBps / 1000).toFixed(2), unit: "GB/s" };
-  if (MBps >= 100) return { value: MBps.toFixed(0), unit: "MB/s" };
-  if (MBps >= 10) return { value: MBps.toFixed(1), unit: "MB/s" };
-  return { value: MBps.toFixed(2), unit: "MB/s" };
+  const rate = formatSpeed((mbps ?? 0) / 8);
+  return { value: rate.value, unit: rate.unit.replace("bps", "B/s") };
 }
 
 /** Bytes → "842 KB", "312 MB", "1.2 GB" (decimal units, as networks count them). */
@@ -39,14 +31,14 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / 1e9).toFixed(2)} GB`;
 }
 
-export function speedLabel(mbps: number | null | undefined): string {
-  const { value, unit } = formatSpeed(mbps);
+export function speedLabel(mbps: number | null | undefined, system: RateUnit = "bits"): string {
+  const { value, unit } = formatRate(mbps, system);
   return `${value} ${unit}`;
 }
 
 /** Milliseconds with one decimal under 10 ms; "—" when unknown. */
 export function formatMs(ms: number | null | undefined): string {
-  if (ms == null || !Number.isFinite(ms) || ms <= 0) return "—";
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return "—";
   return ms < 10 ? ms.toFixed(1) : String(Math.round(ms));
 }
 

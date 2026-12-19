@@ -10,24 +10,24 @@ export interface Rating {
   blurb: string;
 }
 
-export function rateConnection({ download, latency, loadedDown }: Pick<SpeedMetrics, "download" | "latency" | "loadedDown">): Rating {
+export function rateConnection({ download, latency, loadedDown, loadedUp }: Pick<SpeedMetrics, "download" | "latency" | "loadedDown" | "loadedUp">): Rating {
   const d = download ?? 0;
   const base: Rating =
     d >= 500
       ? { tier: "excellent", label: "Excellent", blurb: "Handles 8K streams, huge downloads and dozens of devices at once." }
       : d >= 100
-        ? { tier: "excellent", label: "Very fast", blurb: "4K on several screens, fast cloud backups and a busy household." }
+        ? { tier: "excellent", label: "Very fast", blurb: "4K on several screens, fast downloads and a busy household." }
         : d >= 50
-          ? { tier: "great", label: "Fast", blurb: "Smooth 4K streaming and video calls on a few devices at once." }
+          ? { tier: "great", label: "Fast", blurb: "Enough download capacity for two 4K streams." }
           : d >= 25
-            ? { tier: "good", label: "Good", blurb: "One 4K stream or several HD streams and video calls." }
+            ? { tier: "good", label: "Good", blurb: "One 4K stream or several HD streams at once." }
             : d >= 8
-              ? { tier: "fair", label: "Fair", blurb: "HD video and calls work; large downloads take a while." }
-              : { tier: "slow", label: "Slow", blurb: "Browsing and messaging work; video may buffer." };
+              ? { tier: "fair", label: "Fair", blurb: "HD video should work. Large downloads may take a while." }
+              : { tier: "slow", label: "Slow", blurb: "Video may buffer. Try lowering the resolution." };
 
   // A fast line with heavy bufferbloat still feels laggy in calls and games.
-  const bloat = latency != null && loadedDown != null ? loadedDown - latency : 0;
-  if (bloat > 100 && d >= 8) return { ...base, blurb: `${base.blurb} Latency jumps when the line is busy, so calls and games may lag during downloads.` };
+  const bloat = Math.max(loadedDown ?? 0, loadedUp ?? 0) - (latency ?? Infinity);
+  if (bloat > 100 && d >= 8) return { ...base, blurb: `${base.blurb} Latency jumps when the line is busy, so calls and games may lag during transfers.` };
   return base;
 }
 

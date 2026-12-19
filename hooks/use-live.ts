@@ -17,6 +17,11 @@ export function useEased(target: number) {
   const [value, setValue] = useState(target);
   const cur = useRef(target);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cur.current = target;
+      setValue(target);
+      return;
+    }
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
@@ -42,27 +47,4 @@ export type Direction = "download" | "upload";
 export interface SeriesPoint {
   phase: Direction;
   mbps: number;
-}
-
-/** Samples the live throughput ~8×/s while download/upload runs, for the chart. */
-export function useThroughputSeries(phase: Phase, running: boolean, value: number) {
-  const [series, setSeries] = useState<SeriesPoint[]>([]);
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  }, [value]);
-  // Download is always the first stage, so it marks a new run.
-  useEffect(() => {
-    if (phase === "download") setSeries([]);
-  }, [phase]);
-
-  const sampling = running && (phase === "download" || phase === "upload");
-  useEffect(() => {
-    if (!sampling) return;
-    const dir = phase as Direction;
-    const id = setInterval(() => setSeries((s) => [...s, { phase: dir, mbps: latest.current }].slice(-400)), 125);
-    return () => clearInterval(id);
-  }, [sampling, phase]);
-
-  return series;
 }

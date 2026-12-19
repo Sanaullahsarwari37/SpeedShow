@@ -1,25 +1,4 @@
-/**
- * SpeedShow measurement engine: streaming, multi-connection, time-bounded, against
- * Cloudflare's global speed-test edge (speed.cloudflare.com, the servers behind
- * Cloudflare's own test).
- *
- * How it measures (the method fast.com and Ookla use):
- *  1. Latency: one warm-up request opens the connection, then a few empty requests on the
- *     quiet line. Ping is time-to-first-byte from the browser's Resource Timing minus the
- *     server's own processing time (Server-Timing); jitter is the mean change between pings.
- *  2. Download: several parallel streams, counting bytes as they arrive, so the meter moves
- *     within a fraction of a second. The live figure is the rate over the last second.
- *  3. Upload: parallel POSTs. Progress events drive the live figure, but the final speed
- *     counts only bytes the server has confirmed (completed requests), because browsers
- *     report upload progress when data enters the network buffer, not when it arrives.
- *  Like fast.com, connections are added step by step as the speed climbs (4 -> 6 -> 8 -> 12), and
- *  each direction runs until the *estimate* itself stops moving (within 2 % for 2.5 s; at least
- *  5 s, at most 15 s), so slow TCP ramp-up on high-latency lines is never cut short.
- *  The final speed is the sustained plateau: the mean of the per-second rates between their
- *  50th and 95th percentiles, which ignores the ramp-up and single bursts.
- *  While data is moving, a small request every 0.5 s measures latency under load (bufferbloat).
- */
-
+import { throughput, TransferEstimate } from "@/lib/transfer";
 import { coloName } from "@/lib/colos";
 import type { SpeedMetrics } from "@/lib/types";
 
@@ -50,7 +29,7 @@ export interface RunResult extends SpeedMetrics {
 
 export const UNREACHABLE_MESSAGE =
   "Couldn't reach Cloudflare's test servers. Check your connection, pause any ad-blocker or firewall that blocks speed.cloudflare.com, then test again.";
-const STALLED_MESSAGE = "The test stalled because no data moved for 15 seconds. Your connection may have dropped. Test again.";
+const STALLED_MESSAGE = "The transfer stopped responding. Check your connection and try again.";
 
 const BASE = "https://speed.cloudflare.com";
 const TRACE_URL = `${BASE}/cdn-cgi/trace`;
@@ -71,7 +50,7 @@ const CFG = {
   stableMs: 2500,
   stableTolerance: 0.02,
   loadedEveryMs: 500,
-  stallMs: 15_000,
+  stallMs: 6000,
 } as const;
 
 /** fast.com-style connection scaling: faster lines get more parallel streams. */
@@ -112,19 +91,6 @@ const median = (xs: number[]) => {
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-/**
- * Sustained (plateau) rate: mean of the samples between the 50th and 95th percentiles.
- * The lower half is mostly TCP ramp-up and the top 5 % short bursts; what is left is the
- * speed the line holds once it is full, which is what fast.com and Cloudflare report.
- */
-function plateau(xs: number[]) {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const lo = Math.floor(s.length * 0.5);
-  const kept = s.slice(lo, Math.max(lo + 1, Math.ceil(s.length * 0.95)));
-  return kept.reduce((t, v) => t + v, 0) / kept.length;
-}
-
 /** Server processing time (ms) from Server-Timing, so ping is network time only. */
 function serverTime(res: Response): number {
   const h = res.headers.get("server-timing");
@@ -153,6 +119,7 @@ async function probe(signal: AbortSignal, precise: boolean, timeoutMs = 3000): P
   let res: Response;
   try {
     res = await fetch(url, { signal: limit.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     await res.arrayBuffer();
   } finally {
     limit.done();
@@ -169,13 +136,11 @@ async function probe(signal: AbortSignal, precise: boolean, timeoutMs = 3000): P
   return { ms: net > 1 ? net : ms, colo: res.headers.get("cf-meta-colo") };
 }
 
-/** Byte counter sampled on a fixed tick: live rate over the last second, plus the per-tick history. */
+/** Byte counter sampled on a fixed tick: live rate over the last second, including pauses. */
 class Meter {
   total = 0;
   private readonly start = performance.now();
   private readonly marks: { t: number; bytes: number }[] = [{ t: 0, bytes: 0 }];
-  /** Rate over the last second at each tick after the first second, Mbps. */
-  readonly rates: { t: number; mbps: number }[] = [];
   add(n: number) {
     if (n > 0) this.total += n;
   }
@@ -194,8 +159,7 @@ class Meter {
       }
     }
     const span = Math.max(1, t - from.t);
-    const mbps = ((this.total - from.bytes) * 8) / span / 1000;
-    if (t >= CFG.windowMs) this.rates.push({ t, mbps });
+    const mbps = throughput(this.total - from.bytes, span) ?? 0;
     if (this.marks.length > 200) this.marks.splice(0, this.marks.length - 200);
     return mbps;
   }
@@ -208,13 +172,6 @@ class Meter {
     this.estimates.push({ t, v });
     if (this.estimates[0].t > t - CFG.stableMs) return false; // not enough history yet
     return this.estimates.filter((e) => e.t >= t - CFG.stableMs).every((e) => Math.abs(e.v - v) <= v * CFG.stableTolerance);
-  }
-  result(ignoreBeforeMs = 0): number | null {
-    const rates = this.rates.filter((r) => r.t >= ignoreBeforeMs).map((r) => r.mbps);
-    const v = plateau(rates.length >= 3 ? rates : this.rates.map((r) => r.mbps));
-    if (v != null && v > 0) return v;
-    const t = this.elapsed();
-    return this.total > 0 && t > 0 ? (this.total * 8) / t / 1000 : null;
   }
 }
 
@@ -252,17 +209,19 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   /* ---------------- 1. Latency on the quiet line ---------------- */
   // Which data centre anycast routed us to, looked up alongside the pings.
   let pinging = true;
-  const coloLookup = fetchColo(signal).then((c) => {
+  const lookupLimit = withTimeout(signal, 4000);
+  const coloLookup = fetchColo(lookupLimit.signal).finally(lookupLimit.done).then((c) => {
     colo ??= c;
     if (pinging && c) emit("latency", 0, null); // show "Connected to …" straight away
     return c;
   });
   emit("latency", 0, null);
-  const fail = (e: unknown): never => {
-    if (signal.aborted || isAbort(e)) throw abortError();
+  const fail = (): never => {
+    pinging = false;
+    if (signal.aborted) throw abortError();
     throw new Error(UNREACHABLE_MESSAGE);
   };
-  // One warm-up opens the connection (DNS + TLS), then the pings go out 60 ms apart without
+  // One warm-up opens the connection (DNS + TLS), then the pings go out 50 ms apart without
   // waiting for each other: about one round trip in total instead of one per ping.
   // The warm-up may include DNS + TLS, so it gets longer; each ping is dropped after 3 s.
   const warm = await probe(signal, true, 8000).catch(fail);
@@ -276,7 +235,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   pinging = false;
   if (signal.aborted) throw abortError();
   const pings = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value.ms] : []));
-  if (!pings.length) pings.push(warm.ms); // every ping lost: fall back to the warm-up's time
+  if (pings.length < 3) throw new Error("Too few ping responses. Check your connection and retry.");
   metrics.latency = round1(median(pings) ?? warm.ms);
   // Jitter: mean change between consecutive pings, in the order they were sent.
   metrics.jitter = pings.length > 1 ? round1(pings.slice(1).reduce((t, v, k) => t + Math.abs(v - pings[k]), 0) / (pings.length - 1)) : null;
@@ -291,9 +250,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     const onOuterAbort = () => ctl.abort();
     signal.addEventListener("abort", onOuterAbort, { once: true });
     const loaded: number[] = [];
-    /** Upload: running total of server-confirmed bytes, with the time each request completed. */
-    const acks: { t: number; bytes: number }[] = [];
-    let acked = 0;
+    const estimate = new TransferEstimate(dir);
     let liveLoaded: number | null = null;
     let failures = 0;
     let fatal: Error | null = null;
@@ -320,7 +277,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
 
     const upload = async () => {
       // Start small so even a slow line completes several requests within the stage.
-      let size = 128_000;
+      let size = 32_000;
       while (!ctl.signal.aborted) {
         const started = performance.now();
         const ok = await new Promise<boolean>((resolve) => {
@@ -338,10 +295,9 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
             sent = e.loaded;
           };
           xhr.onload = () => {
-            meter.add(size - sent);
-            acked += size;
-            acks.push({ t: meter.elapsed(), bytes: acked });
-            done(xhr.status >= 200 && xhr.status < 300);
+            const accepted = estimate.confirm(xhr.status, size);
+            if (accepted) meter.add(size - sent);
+            done(accepted);
           };
           xhr.onerror = () => done(false);
           xhr.onabort = () => done(true);
@@ -353,9 +309,9 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           await sleep(200, ctl.signal).catch(() => undefined);
           continue;
         }
-        // Next request sized to take about a second at this stream's pace (256 kB … 32 MB).
+        // Next request sized to take about a second at this stream's pace (16 kB … 32 MB).
         const took = Math.max(50, performance.now() - started);
-        size = Math.round(Math.min(32_000_000, Math.max(64_000, (size / took) * 1000)));
+        size = Math.round(Math.min(32_000_000, Math.max(16_000, (size / took) * 1000)));
       }
     };
 
@@ -373,15 +329,6 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           /* a lost probe just means one sample fewer */
         }
       }
-    };
-
-    /** Upload speed from server-confirmed bytes over the later part of the stage (after the ramp-up). */
-    const confirmedRate = (): number | null => {
-      const from = Math.max(1500, meter.elapsed() * 0.4);
-      const after = acks.filter((a) => a.t >= from);
-      if (after.length < 3) return null;
-      const [first, last] = [after[0], after[after.length - 1]];
-      return last.t > first.t ? ((last.bytes - first.bytes) * 8) / (last.t - first.t) / 1000 : null;
     };
 
     const worker = dir === "download" ? download : upload;
@@ -407,17 +354,15 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         // Add connections as the line proves faster (one stream can't fill a fast or distant line).
         const want = Math.min(maxStreams, streamsFor(live));
         if (t > 1000 && want > streams) for (; streams < want; streams++) workers.push(worker());
-        // Provisional result while it runs (upload ignores the first 1.5 s of socket-buffer burst).
-        const ignore = dir === "upload" ? 1500 : 0;
-        const estimate = t < CFG.windowMs ? null : dir === "download" ? meter.result(ignore) : (confirmedRate() ?? meter.result(ignore));
-        metrics[dir] = estimate;
+        metrics[dir] = estimate.sample(t, meter.total);
         const lm = median(loaded);
         if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
         emit(dir, live, liveLoaded);
-        const settled = meter.settle(estimate);
+        const settled = meter.settle(metrics[dir]);
         if (t >= CFG.maxMs || (t >= CFG.minMs && settled)) break;
       }
-      if (meter.total === 0) throw new Error(UNREACHABLE_MESSAGE);
+      if (!metrics[dir]) throw new Error(dir === "upload" ? "No upload was confirmed. Please retry." : STALLED_MESSAGE);
+      if (performance.now() - lastMove > 2500) throw new Error(STALLED_MESSAGE);
     } finally {
       ctl.abort();
       signal.removeEventListener("abort", onOuterAbort);
@@ -433,6 +378,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     throw e instanceof Error ? e : new Error(UNREACHABLE_MESSAGE);
   }
 
-  await Promise.race([coloLookup, new Promise((r) => setTimeout(r, 1500))]);
+  await coloLookup;
+  if (signal.aborted) throw abortError();
   return { ...metrics, server: colo ? coloName(colo) : "Cloudflare edge", colo, bytes: bytes() };
 }

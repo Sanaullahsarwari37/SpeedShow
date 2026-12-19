@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { SeriesPoint } from "@/hooks/use-live";
 import { isAbort, runSpeedTest, type Phase, type RunResult } from "@/lib/speedtest";
 import type { SpeedMetrics, SpeedResult } from "@/lib/types";
 import { uid } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { uid } from "@/lib/utils";
 export interface TestState extends SpeedMetrics {
   phase: Phase;
   running: boolean;
+  series: SeriesPoint[];
   /** Latest throughput sample, Mbps. */
   live: number;
   /** Ping (ms) measured right now while the line is busy; null outside download/upload. */
@@ -23,6 +25,7 @@ export interface TestState extends SpeedMetrics {
 
 const EMPTY: TestState = {
   phase: "idle",
+  series: [],
   running: false,
   live: 0,
   liveLoaded: null,
@@ -68,7 +71,9 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
           onUpdate: (u) => {
             if (ctrl.signal.aborted) return;
             if (u.live > 0 || u.download) gotData = true;
-            setState((s) => ({ ...s, ...u, running: true }));
+            const phase = u.phase;
+            const point = phase === "download" || phase === "upload" ? { phase, mbps: u.live } as const : null;
+            setState((s) => ({ ...s, ...u, series: point ? [...s.series, point] : [] }));
           },
         });
       let r: RunResult;
@@ -81,6 +86,7 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
         if (ctrl.signal.aborted) throw e;
         r = await attempt();
       }
+      if (ctrl.signal.aborted) return;
       const result: SpeedResult = { id: uid(), at: Date.now(), ...r, ...cbRef.current.getMeta?.() };
       setState((s) => ({ ...s, ...r, phase: "done", running: false, live: r.download ?? 0, liveLoaded: null, result }));
       cbRef.current.onComplete?.(result);
@@ -89,6 +95,8 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
       setState((s) => ({
         ...s,
         phase: "error",
+        liveLoaded: null,
+        [s.phase === "upload" ? "upload" : "download"]: null,
         running: false,
         error: e instanceof Error ? e.message : "The speed test failed. Test again.",
       }));

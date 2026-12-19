@@ -17,13 +17,13 @@ Node 20.9+. Set `NEXT_PUBLIC_SITE_URL=https://your-domain.com` in production (ca
 
 ## How the test works
 
-- Engine: own streaming engine (`lib/speedtest.ts`) against Cloudflare's speed-test edge (speed.cloudflare.com), counting bytes as they arrive so the gauge moves immediately.
-- Order: idle ping on the quiet line (10 pings, median; jitter = mean change between pings) → download → upload.
-- Like fast.com, parallel connections are added as the speed climbs (4 → 6 → 8 → 12), and each direction runs until the result itself stops changing (within 2 % for 2.5 s; 5–15 s), so slow ramp-up on distant or high-latency lines is never cut short.
-- Final bandwidth = sustained plateau: mean of the per-second rates between their 50th and 95th percentiles (ramp-up and bursts ignored). Upload counts only server-confirmed bytes. Loaded latency is measured during transfers.
-- Works on any connection, including VPNs and proxies (they just see a short note that results measure the VPN server).
-- Reliability: starts immediately, a 20 s stall watchdog, clean abort, clear error messages, and the Cloudflare edge name (e.g. "Frankfurt (FRA)").
-- Result logging to Cloudflare is disabled.
+The browser sends ten idle probes to Cloudflare after a warm-up. At least three must succeed. Ping is the median and jitter is the mean absolute change between successive successful probes.
+
+Each transfer lasts 5–15 seconds with adaptive parallel requests. Download averages all bytes over elapsed time after the first second, including pauses. Upload divides successful POST payloads by the full stage duration. Unfinished uploads are excluded, which can understate speeds on slow or high-latency links. Live upload uses browser progress events and may briefly exceed the final rate.
+
+The bufferbloat grade uses the larger of the two loaded median pings minus the idle median. Both directions must have samples. Routing, Wi-Fi, VPNs and other traffic can affect results. Data usage is an estimate of payload bytes and excludes protocol overhead.
+
+Run `npm test` on Node 22.18+ for measurement and formatting tests, and `npm run typecheck` for TypeScript checks.
 
 ## Weather and local time
 

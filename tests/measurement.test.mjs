@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { TransferEstimate } from "../lib/transfer.ts";
+import { formatMs, speedLabel } from "../lib/format.ts";
+import { bufferbloatGrade, rateConnection } from "../lib/rating.ts";
+
+test("download skips ramp-up and includes pauses and irregular timer intervals", () => {
+  const down = new TransferEstimate("download");
+  assert.equal(down.sample(500, 100), null);
+  assert.equal(down.sample(1100, 500), null);
+  assert.equal(down.sample(2100, 1_000_500), 8);
+  assert.equal(down.sample(5100, 1_000_500), 2);
+});
+
+test("upload ignores failed responses and unconfirmed browser progress", () => {
+  const up = new TransferEstimate("upload");
+  assert.equal(up.confirm(403, 500_000), false);
+  assert.equal(up.confirm(503, 500_000), false);
+  assert.equal(up.sample(1000, 1_000_000), null);
+  assert.equal(up.confirm(204, 500_000), true);
+  assert.equal(up.confirm(200, 500_000), true);
+  assert.equal(up.sample(2000, 3_000_000), 4);
+});
+
+test("display units and zero jitter", () => {
+  assert.equal(speedLabel(80, "bytes"), "10.0 MB/s");
+  assert.equal(speedLabel(0.8, "bytes"), "100 KB/s");
+  assert.equal(speedLabel(8000, "bytes"), "1.00 GB/s");
+  assert.equal(speedLabel(80), "80.0 Mbps");
+  assert.equal(formatMs(0), "0.0");
+  assert.equal(formatMs(null), "—");
+});
+
+test("latency grades and warnings include upload congestion", () => {
+  assert.equal(bufferbloatGrade(8, null), null);
+  assert.equal(bufferbloatGrade(8, 38).grade, "B");
+  const rating = rateConnection({ download: 100, latency: 8, loadedDown: 9, loadedUp: 230 });
+  assert.match(rating.blurb, /lag/);
+});
