@@ -36,14 +36,42 @@ function chanceLabel(chance: number | null) {
   return chance == null ? "Precipitation chance unavailable" : chance + "% precipitation";
 }
 
-/** Six branches with forked tips, sized for the hourly forecast. */
-function Crystal({ x, y }: { x: number; y: number }) {
+/** Simple six-point crystals stay distinct at phone sizes. */
+function Crystal({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} strokeWidth="1.7">
-      {[0, 60, 120, 180, 240, 300].map((angle) => (
-        <path key={angle} transform={`rotate(${angle})`} d="M0 0V-6.5M-1.9-5.6 0-3.8 1.9-5.6" />
-      ))}
-    </g>
+    <path transform={`translate(${x} ${y}) scale(${size})`} d="M0-6V6M-5.2-3 5.2 3M-5.2 3 5.2-3"
+      stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+  );
+}
+
+function SnowSky({ isDay, id }: { isDay: boolean; id: string }) {
+  return (
+    <svg viewBox="0 0 56 56" className="size-12 sm:size-14" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0.25" y1="0" x2="0.7" y2="1">
+          <stop stopColor="#bbc9dd" />
+          <stop offset=".5" stopColor="#788aa6" />
+          <stop offset="1" stopColor="#465571" />
+        </linearGradient>
+      </defs>
+      {isDay ? (
+        <g fill="#ffbc21" stroke="#ffbc21" strokeWidth="2.6" strokeLinecap="round">
+          <circle cx="15" cy="16" r="8" />
+          <path d="M15 3v2M5.8 6.8l1.5 1.5M2 16h2M24 7l-1.5 1.5" />
+        </g>
+      ) : (
+        <path d="M19 4a12 12 0 1 0 10 16A14 14 0 0 1 19 4Z" fill="#92baff" />
+      )}
+      <path d="M14 36a10 10 0 1 1 2-19.8A15 15 0 0 1 44 20a8 8 0 0 1 0 16Z"
+        fill={`url(#${id})`} stroke="#b6c9e5" strokeOpacity=".45" />
+      <g className="text-white drop-shadow-[0_1px_1px_#203451]">
+        <Crystal x={25} y={33} />
+        <Crystal x={43} y={28} size={0.86} />
+      </g>
+      <g className="text-sky-800 dark:text-white">
+        <Crystal x={36} y={45} size={0.9} />
+      </g>
+    </svg>
   );
 }
 
@@ -52,7 +80,7 @@ function ForecastSymbol({ code, isDay = true }: { code: number; isDay?: boolean 
   const cloud = useSvgId("forecast-cloud");
   const type = precipitationType(code);
   if (!type) return <WeatherIcon code={code} isDay={isDay} className="size-14 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />;
-  const snow = type === "Snow" || type === "Freezing";
+  if (type === "Snow") return <SnowSky isDay={isDay} id={cloud} />;
   return (
     <span className="flex h-14 flex-col items-center justify-center" aria-hidden="true">
       <svg viewBox="0 0 48 42" className="h-10 w-12 overflow-visible drop-shadow-[0_1px_1px_#16356525]" fill="none">
@@ -65,25 +93,19 @@ function ForecastSymbol({ code, isDay = true }: { code: number; isDay?: boolean 
         </defs>
         <path d="M11 22a8 8 0 1 1 2-15.75C18-3 33 0 34 9a6.6 6.6 0 1 1 2 13Z"
           fill={`url(#${cloud})`} className="stroke-slate-400 dark:stroke-blue-100" strokeWidth=".8" />
-        {snow && (
-          <g className="stroke-cyan-700 dark:stroke-cyan-200" strokeLinecap="round" strokeLinejoin="round" fill="none">
-            <Crystal x={type === "Snow" ? 15 : 18} y={30} />
-            {type === "Snow" && <Crystal x={32} y={35} />}
-          </g>
-        )}
+        {type === "Freezing" && <g className="text-cyan-700 dark:text-cyan-200"><Crystal x={18} y={31} /></g>}
         {type === "Hail" ? (
           <g className="fill-indigo-600 dark:fill-indigo-200">
             <circle cx="14" cy="30" r="3.5" /><circle cx="24" cy="36" r="3.5" /><circle cx="34" cy="30" r="3.5" />
           </g>
         ) : type === "Storm" ? (
           <path d="M23 17h10l-8 10h6L17 42l4-12h-6Z" className="fill-amber-400 stroke-amber-700" />
-        ) : type !== "Snow" && (
+        ) : (
           <path d={type === "Freezing" ? "M35 27l-4 10" : "M15 27l-4 9 M25 28l-5 12 M35 27l-4 9"}
             strokeWidth={type === "Drizzle" ? 3 : 4} strokeDasharray={type === "Drizzle" ? "1 5" : undefined}
             strokeLinecap="round" className="stroke-blue-600 dark:stroke-sky-300" />
         )}
       </svg>
-      <span className="text-[0.6875rem] leading-4 font-semibold text-foreground">{type}</span>
     </span>
   );
 }
@@ -92,12 +114,12 @@ function Chance({ value }: { value: number | null }) {
   if (value == null || value <= 0) return null;
   return (
     <span className="flex items-center gap-0.5 text-xs font-medium text-primary tabular-nums">
-      <Umbrella className="size-3.5" aria-hidden="true" />{value}%
+      {value}%
     </span>
   );
 }
 
-const COL = 72; // px per hour
+const COL = 64; // px per hour
 const CH = 112; // chart height
 const TOP = 26; // room for value labels
 const BASE = CH - 6;
@@ -252,7 +274,8 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           </svg>
           <ol className="relative flex">
             {hours.map((h, i) => (
-              <li key={h.time} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
+              <li key={h.time} className="flex shrink-0 snap-start flex-col items-center pt-1.5 pb-1" style={{ width: COL }}>
+                {tab !== "precip" && <span className="flex h-4 items-center"><Chance value={h.precipProb} /></span>}
                 <button type="button" data-tip-toggle="" className="grid size-14 place-items-center rounded-xl hover:bg-accent focus-visible:bg-accent"
                   aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
                   data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
@@ -261,7 +284,6 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
                 <span className={cn("text-xs tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
-                {tab !== "precip" && <Chance value={h.precipProb} />}
               </li>
             ))}
           </ol>
@@ -296,9 +318,9 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
           const isToday = d.date === today;
           const active = d.date === (selected ?? today);
           const condition = d.label ?? describeWeather(d.code).label;
-          const rain = d.precipProb;
+          const chance = d.precipProb;
           const label = [isToday ? "Today" : dayTitle(d.date), condition, "High " + units.t(d.max),
-            "Low " + units.t(d.min), chanceLabel(rain)];
+            "Low " + units.t(d.min), chanceLabel(chance)];
           if (d.gustMax != null && d.gustMax >= 50) {
             label.push("Gusts " + Math.round(units.windValue(d.gustMax)) + " " + units.windUnit);
           }
@@ -310,11 +332,11 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
                 className={cn("flex h-full w-full flex-col items-center rounded-[var(--radius-tile)] border py-2 text-sm tabular-nums transition-colors",
                   active ? "border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
                 <span className="text-xs font-semibold">{isToday ? "Today" : shortDay.format(new Date(d.date + "T12:00Z"))}</span>
-                <ForecastSymbol code={d.code} />
+                <span className="grid size-14 place-items-center"><ForecastSymbol code={d.code} /></span>
                 <span className="flex gap-1.5 font-semibold text-foreground">
                   {units.t(d.max)} <span className="font-normal text-muted-foreground">{units.t(d.min)}</span>
                 </span>
-                <span className="mt-1 h-4"><Chance value={rain} /></span>
+                <span className="mt-1 h-4"><Chance value={chance} /></span>
               </button>
             </li>
           );
