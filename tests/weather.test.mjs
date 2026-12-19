@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
+import { AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
 
 const today = "2026-12-19";
 const at = (time) => ({ time: today + "T" + time });
@@ -35,4 +35,28 @@ test("precipitation outlook includes this hour and respects brief snow forecasts
   const hour = { ...at("00:00"), precip: 0, precipProb: 40, code: 71 };
   assert.match(precipOutlook([hour], String), /snow this hour/);
   assert.match(precipOutlook([], String, [{ ...hour, precip: 1 }]), /Snow expected through/);
+});
+
+test("temperature markers stay on the track, including on an isothermal day", () => {
+  assert.equal(rangePercent(-10, -20, 20), 25);
+  assert.equal(rangePercent(-50, -10, 3), 0);
+  assert.equal(rangePercent(40, 2, 30), 100);
+  assert.equal(rangePercent(8, 8, 8), 50);
+});
+
+test("category markers agree with the rounded reading, including the last AQI band", () => {
+  assert.equal(bandIndex(2.4, UV_BANDS), 0);
+  assert.equal(bandIndex(2.5, UV_BANDS), 1);
+  assert.equal(bandIndex(11, UV_BANDS), 4);
+  assert.equal(bandIndex(300, AQI_BANDS), 4);
+  assert.equal(bandIndex(301, AQI_BANDS), 5);
+  assert.equal(bandIndex(550, AQI_BANDS), 5);
+});
+
+test("an incomplete day cannot produce a zero-degree low or high", () => {
+  const current = { ...at("00:15"), temperature_2m: 4, weather_code: 3, relative_humidity_2m: 80,
+    wind_speed_10m: 7, wind_direction_10m: 180, pressure_msl: 1010, cloud_cover: 90, is_day: 0 };
+  const daily = { time: [today], weather_code: [3], temperature_2m_min: [null], temperature_2m_max: [10] };
+  const data = normalizeWeather({ timezone: "UTC", current, daily }, 0, 0);
+  assert.deepEqual(data.daily, []);
 });

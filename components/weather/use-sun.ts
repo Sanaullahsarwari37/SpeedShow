@@ -24,7 +24,7 @@ export function useSunState(data: WeatherData | undefined) {
     const tz = data.timezone;
     const p = now !== null ? zonedParts(new Date(now), tz) : null;
     const localDate = p ? dateKey(p) : data.current.time.slice(0, 10);
-    const idx = Math.max(0, data.daily.findIndex((d) => d.date === localDate));
+    const idx = data.daily.findIndex((d) => d.date === localDate);
     const today: WeatherDay | undefined = data.daily[idx];
     const minutes = now !== null ? zonedMinutes(new Date(now), tz) : (isoMinutes(data.current.time) ?? 720);
     // Sun events from the orbital formulas; Open-Meteo's sunrise / sunset win when present.
@@ -38,7 +38,9 @@ export function useSunState(data: WeatherData | undefined) {
     const riseSet = between(SUN_ELEVATION.riseSet);
     const rise = isoMinutes(today?.sunrise) ?? riseSet?.up ?? null;
     const set = isoMinutes(today?.sunset) ?? riseSet?.down ?? null;
-    const nextRise = isoMinutes(data.daily[idx + 1]?.sunrise) ?? rise;
+    const tomorrowKey = new Date(Date.UTC(y, mo - 1, d + 1)).toISOString().slice(0, 10);
+    const tomorrow = data.daily.find((day) => day.date === tomorrowKey);
+    const nextRise = isoMinutes(tomorrow?.sunrise) ?? rise;
     const part = dayPart(minutes, rise, set, data.current.isDay);
     const polar = rise == null || set == null || set <= rise;
     const isUp = polar ? data.current.isDay : minutes >= rise && minutes < set;
@@ -97,7 +99,6 @@ export function useSunState(data: WeatherData | undefined) {
       const until = crossing(at, STEP, DAY);
       moonSky = since != null && until != null ? (at - since) / (until - since) : 0.5;
     }
-    const tomorrow: WeatherDay | undefined = data.daily[idx + 1];
     const tRise = isoMinutes(tomorrow?.sunrise);
     const tSet = isoMinutes(tomorrow?.sunset);
     return {

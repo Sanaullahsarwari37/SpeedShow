@@ -50,27 +50,37 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
   const eased = useEased(value ?? 0);
   const fraction = dialFraction(eased, unit);
   const tip = point(fraction, 161);
+  const angle = START + fraction * SWEEP;
   const rate = formatRate(value, unit);
   const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
   return (
-    <svg viewBox="0 0 440 382" className="w-full tabular-nums" aria-hidden="true">
+    <svg viewBox="0 0 440 405" className="w-full tabular-nums" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
           <stop stopColor={uploading ? ink.to : "var(--primary)"} />
           <stop offset="1" stopColor={uploading ? ink.from : ink.to} />
         </linearGradient>
       </defs>
+      <circle cx="220" cy="214" r="116" fill="var(--muted)" />
       <Scale unit={unit} />
       <g strokeWidth="13" strokeLinecap="round" fill="none">
         <path d={arc} stroke="var(--border)" />
         {fraction > 0 && <path d={arc} stroke={`url(#${id})`} pathLength="1" strokeDasharray={`${fraction} 1`} />}
       </g>
-      {value != null && <circle cx={tip.x} cy={tip.y} r="8" stroke="var(--surface)" strokeWidth="3" fill={ink.from} />}
+      {value != null && (
+        <g>
+          <circle cx={tip.x} cy={tip.y} r="9" stroke="var(--surface)" strokeWidth="3" fill={ink.from} />
+          <g transform={`rotate(${angle} 220 214)`}>
+            <path d="M207 214 L220 208 L346 214 L220 220 Z" fill={ink.from} />
+            <circle cx="220" cy="214" r="10" fill="var(--surface)" stroke={ink.from} strokeWidth="3" />
+            <circle cx="220" cy="214" r="4" fill={ink.from} />
+          </g>
+        </g>
+      )}
       <g textAnchor="middle" fill="currentColor">
-        <text x="220" y="153" fontSize="17" fontWeight="500" className="text-muted-foreground">{label}</text>
-        <text x="220" y="232" fontSize="82" fontWeight="600" letterSpacing="-4">{value == null ? "—" : rate.value}</text>
-        <text x="220" y="263" fontSize="19" fontWeight="600" fill={ink.from}>{rate.unit}</text>
-        <text x="220" y="375" fontSize="14" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>
+        <text x="220" y="253" fontSize="15" fontWeight="500" className="text-muted-foreground">{label}</text>
+        <text x="220" y="291" fontSize="40" fontWeight="600" letterSpacing="-1">{value == null ? "—" : rate.value}<tspan dx="6" fontSize="16" letterSpacing="0" fill={ink.from}>{rate.unit}</tspan></text>
+        {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="397" fontSize="14" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
       </g>
     </svg>
   );
@@ -93,7 +103,7 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   return (
     <div className="relative mx-auto w-full max-w-[28rem]">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
-      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="absolute bottom-[10%] left-1/2 h-9 -translate-x-1/2 px-4 text-xs min-[420px]:h-11 min-[420px]:px-6 min-[420px]:text-sm">
+      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="absolute bottom-[9%] left-1/2 h-9 -translate-x-1/2 px-4 text-xs min-[420px]:h-11 min-[420px]:px-6 min-[420px]:text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}
       </Button>
     </div>

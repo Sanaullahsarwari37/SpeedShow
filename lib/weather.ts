@@ -55,27 +55,33 @@ export function describeWeather(code: number): { label: string; kind: WeatherKin
 /* Readable scales                                                     */
 /* ------------------------------------------------------------------ */
 
-const scale = (v: number, steps: [number, string][]) => steps.find(([max]) => v <= max)?.[1] ?? steps[steps.length - 1][1];
+export interface Band {
+  max: number;
+  label: string;
+  color: string;
+}
 
-export const uvLevel = (uv: number) =>
-  scale(uv, [
-    [2, "Low"],
-    [5, "Moderate"],
-    [7, "High"],
-    [10, "Very high"],
-    [Infinity, "Extreme"],
-  ]);
+export const UV_BANDS: readonly Band[] = [
+  { max: 2, label: "Low", color: "#22a65a" },
+  { max: 5, label: "Moderate", color: "#facc15" },
+  { max: 7, label: "High", color: "#f97316" },
+  { max: 10, label: "Very high", color: "#e53838" },
+  { max: Infinity, label: "Extreme", color: "#9333ea" },
+];
 
-/** US AQI categories (EPA). */
-export const aqiLevel = (aqi: number) =>
-  scale(aqi, [
-    [50, "Good"],
-    [100, "Moderate"],
-    [150, "Unhealthy for some"],
-    [200, "Unhealthy"],
-    [300, "Very unhealthy"],
-    [Infinity, "Hazardous"],
-  ]);
+export const AQI_BANDS: readonly Band[] = [
+  { max: 50, label: "Good", color: "#16b364" },
+  { max: 100, label: "Moderate", color: "#facc15" },
+  { max: 150, label: "Unhealthy for sensitive groups", color: "#ff8625" },
+  { max: 200, label: "Unhealthy", color: "#e53838" },
+  { max: 300, label: "Very unhealthy", color: "#8f3f97" },
+  { max: Infinity, label: "Hazardous", color: "#7e0023" },
+];
+
+export function bandIndex(value: number, bands: readonly Band[]) {
+  const displayed = Math.round(value);
+  return bands.findIndex((band) => displayed <= band.max);
+}
 
 /** Temperature (°C) → colour on a fixed scale, so a bar shows how cold or warm a day really is. */
 const TEMP_SCALE: [number, string][] = [
@@ -91,6 +97,11 @@ export function tempColor(c: number): string {
   const i = TEMP_SCALE.findIndex(([t]) => c <= t);
   return TEMP_SCALE[i === -1 ? TEMP_SCALE.length - 1 : Math.max(0, i)][1];
 }
+export function rangePercent(value: number, min: number, max: number) {
+  if (max <= min) return 50;
+  return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+}
+
 /** CSS gradient for a min → max temperature bar, passing through each scale colour in between. */
 export function tempGradient(min: number, max: number): string {
   const stops = [min, ...TEMP_SCALE.map(([t]) => t).filter((t) => t > min && t < max), max];
@@ -233,7 +244,7 @@ export function buildAirUrl(lat: number, lon: number, apiKey?: string): string {
 export function parseAir(raw: unknown): AirQuality | null {
   const c = (raw as Json | null)?.current as Json | undefined;
   const aqi = nOrNull(c?.us_aqi);
-  return c && aqi !== null ? { usAqi: aqi, pm25: nOrNull(c.pm2_5), pm10: nOrNull(c.pm10) } : null;
+  return c && aqi !== null && aqi >= 0 ? { usAqi: aqi, pm25: nOrNull(c.pm2_5), pm10: nOrNull(c.pm10) } : null;
 }
 
 /** Raw Open-Meteo forecast → compact typed payload. */
@@ -241,10 +252,11 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Json;
   const c = r.current as Json | undefined;
-  if (!c || !s(c.time) || !s(r.timezone)) return null;
+  if (!c || !Number.isFinite(Date.parse(s(c.time) + "Z")) || !s(r.timezone)) return null;
   const required = ["temperature_2m", "weather_code", "relative_humidity_2m", "wind_speed_10m", "wind_direction_10m", "pressure_msl", "cloud_cover", "is_day"];
   if (required.some((key) => nOrNull(c[key]) === null)) return null;
 
+  if (n(c.cloud_cover) < 0 || n(c.cloud_cover) > 100 || n(c.relative_humidity_2m) < 0 || n(c.relative_humidity_2m) > 100 || n(c.wind_speed_10m) < 0) return null;
   const h = (r.hourly ?? {}) as Json;
   const col = (key: string) => arr(h[key]);
   const hTime = col("time");
@@ -272,22 +284,27 @@ export function normalizeWeather(raw: unknown, lat: number, lon: number, air: Ai
   const dcol = (key: string) => arr(d[key]);
   const daily: WeatherDay[] = dcol("time")
     .slice(0, FORECAST_DAYS)
-    .map((t, i) => ({
-      date: s(t),
-      code: n(dcol("weather_code")[i]),
-      max: rd(n(dcol("temperature_2m_max")[i])),
-      min: rd(n(dcol("temperature_2m_min")[i])),
-      precipProb: n(dcol("precipitation_probability_max")[i]),
-      precipSum: n(dcol("precipitation_sum")[i]),
-      uvMax: nOrNull(dcol("uv_index_max")[i]),
-      sunrise: s(dcol("sunrise")[i]) || null,
-      sunset: s(dcol("sunset")[i]) || null,
-      windMax: nOrNull(dcol("wind_speed_10m_max")[i]),
-      windDir: nOrNull(dcol("wind_direction_10m_dominant")[i]),
-      gustMax: nOrNull(dcol("wind_gusts_10m_max")[i]),
-      sunshineH: hours(dcol("sunshine_duration")[i]),
-      precipHours: nOrNull(dcol("precipitation_hours")[i]),
-    }));
+    .flatMap((t, i) => {
+      const max = nOrNull(dcol("temperature_2m_max")[i]);
+      const min = nOrNull(dcol("temperature_2m_min")[i]);
+      if (!s(t) || min == null || max == null || min > max || nOrNull(dcol("weather_code")[i]) == null) return [];
+      return [{
+        date: s(t),
+        code: n(dcol("weather_code")[i]),
+        max: rd(max),
+        min: rd(min),
+        precipProb: n(dcol("precipitation_probability_max")[i]),
+        precipSum: n(dcol("precipitation_sum")[i]),
+        uvMax: nOrNull(dcol("uv_index_max")[i]),
+        sunrise: s(dcol("sunrise")[i]) || null,
+        sunset: s(dcol("sunset")[i]) || null,
+        windMax: nOrNull(dcol("wind_speed_10m_max")[i]),
+        windDir: nOrNull(dcol("wind_direction_10m_dominant")[i]),
+        gustMax: nOrNull(dcol("wind_gusts_10m_max")[i]),
+        sunshineH: hours(dcol("sunshine_duration")[i]),
+        precipHours: nOrNull(dcol("precipitation_hours")[i]),
+      }];
+    });
 
   const m = (r.minutely_15 ?? {}) as Json;
   const mTime = arr(m.time);

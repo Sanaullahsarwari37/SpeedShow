@@ -1,126 +1,107 @@
-import * as React from "react";
-import { Activity, Navigation } from "lucide-react";
+import type { ReactNode } from "react";
+import { Wind } from "lucide-react";
 
-import { Surface, SurfaceHeader } from "@/components/ui/surface";
-import type { SunState } from "@/components/weather/use-sun";
+import { Surface } from "@/components/ui/surface";
 import { MeteoIcon } from "@/components/weather/weather-icon";
 import { windDirection } from "@/lib/format";
 import type { WeatherData } from "@/lib/types";
-import { aqiLevel, uvLevel, visibilityLabel } from "@/lib/weather";
+import { AQI_BANDS, UV_BANDS, bandIndex, visibilityLabel, type Band } from "@/lib/weather";
 
-/* ---------------- dials ---------------- */
-
-const GLYPH = "size-9 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.25)]";
-
-function Ring({ value, max = 100, color = "#0ea5e9", icon }: { value: number; max?: number; color?: string; icon?: string }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
+function Instrument({ title, graphic, children, note }: { title: string; graphic: ReactNode; children: ReactNode; note?: string }) {
   return (
-    <div className="relative grid size-12 shrink-0 place-items-center">
-      <svg viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-        <circle cx="20" cy="20" r={r} fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="4" />
-        <circle cx="20" cy="20" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(Math.min(max, Math.max(0, value)) / max) * c} ${c}`} />
+    <div className="flex min-w-0 flex-col bg-surface p-3 sm:p-5">
+      <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
+      <dd className="mt-1 flex flex-wrap items-center justify-between gap-1 text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
+        {children}
+        {graphic}
+      </dd>
+      {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
+    </div>
+  );
+}
+
+function Compass({ from, calm }: { from: number; calm: boolean }) {
+  return (
+    <svg viewBox="0 0 76 76" aria-hidden="true" className="size-14 text-primary sm:size-16">
+      <circle cx="38" cy="38" r="36" stroke="var(--border)" fill="var(--muted)" />
+      {Array.from({ length: 32 }, (_, i) => i % 8 !== 0 && (
+        <path key={i} d={i % 4 ? "M38 6v3" : "M38 6v6"} transform={`rotate(${i * 11.25} 38 38)`} stroke="currentColor" opacity=".55" />
+      ))}
+      {["N", "E", "S", "W"].map((letter, i) => (
+        <text key={letter} x={[38, 66, 38, 10][i]} y={[11, 38, 66, 38][i]} textAnchor="middle" dominantBaseline="central" fontSize="10" fill="currentColor">{letter}</text>
+      ))}
+      {!calm && (
+        <g transform={`rotate(${from} 38 38)`}>
+          <path d="M38 16 44 38 38 35 32 38Z" fill="currentColor" />
+          <path d="M38 60 44 38 38 41 32 38Z" fill="currentColor" opacity=".35" />
+        </g>
+      )}
+      <circle cx="38" cy="38" r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+function Humidity({ value }: { value: number }) {
+  return (
+    <span className="relative grid size-14 place-items-center sm:size-16" aria-hidden="true">
+      <svg className="absolute inset-0 size-full -rotate-90" viewBox="0 0 64 64" fill="none" strokeWidth="5">
+        <circle cx="32" cy="32" r="27" stroke="var(--border)" />
+        {value > 0 && <circle cx="32" cy="32" r="27" stroke="var(--m-download-from)" pathLength="100" strokeDasharray={value + " 100"} strokeLinecap="round" />}
       </svg>
-      {icon ? <MeteoIcon name={icon} className="size-8 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.25)]" /> : null}
-    </div>
+      <MeteoIcon name="humidity" className="size-10" />
+    </span>
   );
 }
 
-function Disc({ icon, children }: { icon: string; children?: React.ReactNode }) {
+/** Each segment represents one category. The marker and text always use the same category. */
+function IndexMeter({ title, icon, value, bands }: { title: string; icon: string; value: number | null; bands: readonly Band[] }) {
+  const level = value == null ? null : bandIndex(value, bands);
   return (
-    <div className="relative grid size-12 shrink-0 place-items-center rounded-full border border-border">
-      <MeteoIcon name={icon} animated className={GLYPH} />
-      {children}
-    </div>
+    <Instrument title={title} graphic={icon === "wind" ? <Wind aria-hidden="true" className="m-1.5 size-6 text-primary" /> : <MeteoIcon name={icon} className="size-9" />}>
+      <span>{value == null ? "—" : Math.round(value)}</span>
+      <span className="order-last block w-full">
+        <span className="relative my-1 flex gap-0.5" aria-hidden="true">
+          {bands.map((band, i) => (
+            <span key={band.label} className="relative h-1.5 flex-1 rounded-full" style={{ backgroundColor: level == null ? "var(--border)" : band.color }}>
+              {i === level && <span className="absolute top-1/2 left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-foreground bg-surface" />}
+            </span>
+          ))}
+        </span>
+        <span className="block pt-1 text-xs font-normal tracking-normal text-muted-foreground">{level == null ? "Unavailable" : bands[level].label}</span>
+      </span>
+    </Instrument>
   );
 }
 
-/** Colour scales shared by the UV and air-quality dials. */
-/** Mid tones, so each band reads on white and on near-black. */
-const SCALE = ["#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7"];
-const scaleColor = (v: number, stops: number[]) => {
-  const i = stops.findIndex((s) => v <= s);
-  return SCALE[i === -1 ? SCALE.length - 1 : i];
-};
-const UV_STOPS = [2, 5, 7, 10];
-const AQI_STOPS = [50, 100, 150, 200];
-
-/* ---------------- tile ---------------- */
-
-function Instrument({ dial, label, value, note }: { dial: React.ReactNode; label: string; value: React.ReactNode; note?: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3 bg-[var(--surface)] px-4 py-4 sm:px-5">
-      {dial}
-      <div className="w-full min-w-0">
-        <dt className="text-xs break-words text-muted-foreground">{label}</dt>
-        <dd className="text-base leading-tight font-semibold tabular-nums">{value}</dd>
-        {note ? <dd className="line-clamp-2 text-xs text-muted-foreground" title={note}>{note}</dd> : null}
-      </div>
-    </div>
-  );
-}
-
-/** The eight current-conditions dials. */
-export function Instruments({ data, sun, t, wind }: { data: WeatherData; sun: SunState; t: (c: number) => string; wind: (k: number) => string }) {
+export function Instruments({ data, t, wind }: { data: WeatherData; t: (c: number) => string; wind: (k: number) => string }) {
   const c = data.current;
-  // Rain over the coming 12 hours: still useful late in the day, unlike a whole-day figure.
+  const calm = c.windKmh < 0.5;
   const next = data.hourly.slice(0, 12);
-  const rain = Math.max(0, ...next.map((h) => h.precipProb));
-  const rainMm = next.reduce((t, h) => t + h.precip, 0);
-  const uvPeak = sun.today?.uvMax ?? null;
-  const items = [
-    { label: "Humidity", dial: <Ring value={c.humidity} icon="humidity" />, value: `${Math.round(c.humidity)}%`, note: c.dewPoint != null ? `Dew point ${t(c.dewPoint)}` : undefined },
-    {
-      label: "Wind",
-      dial: (
-        <div className="relative grid size-12 shrink-0 place-items-center rounded-full border border-border">
-          <Navigation className="size-5 text-sky-500 dark:text-sky-200" style={{ transform: `rotate(${c.windDir + 135}deg)` }} aria-hidden="true" />
-          <span className="absolute -top-1 text-[0.6rem] font-bold text-muted-foreground">N</span>
-        </div>
-      ),
-      value: wind(c.windKmh),
-      note: `From ${windDirection(c.windDir)}${c.gustKmh ? ` · gusts ${wind(c.gustKmh)}` : ""}`,
-    },
-    {
-      label: "Precipitation",
-      dial: <Ring value={rain} icon="umbrella" />,
-      value: next.length ? `${Math.round(rain)}%` : "—",
-      note: next.length ? `Peak % · ${rainMm.toFixed(1)} mm in ${next.length} h` : undefined,
-    },
-    {
-      label: "UV index",
-      dial: <Ring value={c.uv ?? 0} max={11} color={scaleColor(c.uv ?? 0, UV_STOPS)} icon="uv-index" />,
-      value: c.uv != null ? Math.round(c.uv) : "—",
-      note: c.uv != null ? `${uvLevel(c.uv)}${uvPeak != null && uvPeak > c.uv + 0.5 ? ` · peak ${Math.round(uvPeak)}` : ""}` : undefined,
-    },
-    {
-      label: "Air quality",
-      dial: <Ring value={data.air?.usAqi ?? 0} max={300} color={scaleColor(data.air?.usAqi ?? 0, AQI_STOPS)} icon="smoke-particles" />,
-      // The US AQI scale ends at 500; dust events can push model values far past it.
-      value: data.air ? `${data.air.usAqi > 500 ? "500+" : Math.round(data.air.usAqi)} AQI` : "—",
-      note: data.air ? (data.air.usAqi > 500 ? "Hazardous, off the scale" : aqiLevel(data.air.usAqi)) : "Not available",
-    },
-    { label: "Cloud cover", dial: <Ring value={c.cloudCover} color="#94a3b8" icon="cloudy" />, value: `${Math.round(c.cloudCover)}%`, note: c.cloudCover >= 85 ? "Overcast" : c.cloudCover >= 50 ? "Mostly cloudy" : c.cloudCover >= 20 ? "Partly cloudy" : "Clear" },
-    { label: "Visibility", dial: <Disc icon="mist" />, value: c.visibilityM != null ? visibilityLabel(c.visibilityM) : "—" },
-    {
-      label: "Pressure",
-      dial: <Disc icon="barometer" />,
-      value: (
-        <>
-          {Math.round(c.pressure)}
-          <span className="text-xs font-normal text-muted-foreground"> hPa</span>
-        </>
-      ),
-    },
+  const extra = [
+    ["Cloud cover", c.cloudCover + "%"],
+    ["Visibility", c.visibilityM == null ? "—" : visibilityLabel(c.visibilityM)],
+    ["Sea-level pressure", Math.round(c.pressure) + " hPa"],
+    ["Precipitation · next 12 h", next.length === 12 ? next.reduce((total, h) => total + h.precip, 0).toFixed(1) + " mm" : "—"],
   ];
   return (
     <Surface as="div">
-      <SurfaceHeader icon={Activity} title="Current details" />
-      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-        {items.map((i) => (
-          <Instrument key={i.label} {...i} />
-        ))}
+      <dl className="grid grid-cols-2 gap-px bg-border">
+        <Instrument title="Wind" graphic={<Compass from={c.windDir} calm={calm} />}
+          note={calm ? "Calm" : "From " + windDirection(c.windDir) + (c.gustKmh != null ? " · gusts " + wind(c.gustKmh) : "")}>
+          {wind(c.windKmh)}
+        </Instrument>
+        <Instrument title="Humidity" graphic={<Humidity value={c.humidity} />} note={c.dewPoint == null ? undefined : "Dew point " + t(c.dewPoint)}>
+          {c.humidity}%
+        </Instrument>
+        <IndexMeter title="UV index" value={c.uv} icon="uv-index" bands={UV_BANDS} />
+        <IndexMeter title="Air quality · US AQI" value={data.air?.usAqi ?? null} icon="wind" bands={AQI_BANDS} />
       </dl>
+      <details className="border-t border-border px-4 sm:px-5">
+        <summary className="cursor-pointer py-3 text-xs font-medium text-primary">More conditions</summary>
+        <dl className="grid grid-cols-2 gap-4 pb-4 text-sm sm:grid-cols-4">
+          {extra.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-medium">{value}</dd></div>)}
+        </dl>
+      </details>
     </Surface>
   );
 }

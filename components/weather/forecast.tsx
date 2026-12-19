@@ -10,7 +10,7 @@ import { useSvgId } from "@/hooks/use-ui";
 import { formatClock, isoMinutes, windDirection } from "@/lib/format";
 import { areaPath, smoothPath, type Point } from "@/lib/svg";
 import type { WeatherDay, WeatherHour } from "@/lib/types";
-import { tempGradient } from "@/lib/weather";
+import { describeWeather, tempGradient } from "@/lib/weather";
 import { cn, cssVars } from "@/lib/utils";
 
 export interface UnitFormat {
@@ -139,10 +139,10 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     scroller.current?.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
-  }, [hours]);
+  }, [hours[0]?.time]);
 
   if (hours.length < 2) return null;
-  const legend = tab === "precip" ? "Chance of rain" : tab === "wind" ? `Wind speed, ${units.windUnit}` : undefined;
+  const legend = tab === "precip" ? "Precipitation chance" : tab === "wind" ? `Wind speed, ${units.windUnit}` : undefined;
 
   return (
     <Surface as="div" className="h-full">
@@ -187,7 +187,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           </svg>
           <ol className="relative flex">
             {hours.map((h, i) => (
-              <li key={h.time} title={h.label} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
+              <li key={h.time} title={h.label ?? describeWeather(h.code).label} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
                 <WeatherIcon code={h.code} isDay={h.isDay} className="-my-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
                 <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
@@ -211,8 +211,8 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
 /* 10-day list (each row selects that day for the hourly chart)        */
 /* ------------------------------------------------------------------ */
 
-function dayName(iso: string, i: number) {
-  if (i === 0) return "Today";
+function dayName(iso: string, isToday: boolean) {
+  if (isToday) return "Today";
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
   return new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
@@ -229,7 +229,7 @@ export function DailyForecast({
   selected: number;
   onSelect: (i: number) => void;
   /** Current temperature, marked on today's range bar. */
-  current: number;
+  current: number | null;
   units: UnitFormat;
 }) {
   const lo = Math.min(...days.map((d) => d.min));
@@ -245,14 +245,14 @@ export function DailyForecast({
             <button
               type="button"
               aria-pressed={selected === i}
-              aria-label={`${dayName(d.date, i)}${d.label ? `, ${d.label}` : ""}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of rain${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
+              aria-label={`${dayName(d.date, i === 0 && current != null)}${", " + (d.label ?? describeWeather(d.code).label)}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of precipitation${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
               onClick={() => onSelect(i)}
               className={cn(
                 "grid w-full grid-cols-[3rem_2rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
                 selected === i ? "bg-foreground/[0.06] ring-1 ring-border" : "hover:bg-foreground/[0.03]",
               )}
             >
-              <span className="font-medium">{dayName(d.date, i)}</span>
+              <span className="font-medium">{dayName(d.date, i === 0 && current != null)}</span>
               <WeatherIcon code={d.code} className="-m-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
               <span className={cn("flex items-center gap-0.5 text-[0.7rem] tabular-nums", d.precipProb >= 20 ? "text-sky-600 dark:text-sky-200" : "text-transparent")}>
                 <Droplet className="size-3" aria-hidden="true" />
@@ -264,7 +264,7 @@ export function DailyForecast({
                   className="grow-x absolute inset-y-0 rounded-full"
                   style={cssVars({ left: `${pos(d.min)}%`, width: `${Math.max(6, pos(d.max) - pos(d.min))}%`, background: tempGradient(d.min, d.max), "--d": `${i * 40}ms` })}
                 />
-                {i === 0 ? (
+                {i === 0 && current != null ? (
                   <span
                     className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-900 bg-white"
                     style={{ left: `${Math.min(100, Math.max(0, pos(current)))}%` }}

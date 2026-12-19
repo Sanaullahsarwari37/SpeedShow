@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CloudOff, MapPin, Navigation, RefreshCw, Search, Sparkles } from "lucide-react";
+import { CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
 
 import { LocalClock } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Instruments } from "@/components/weather/instruments";
 import { DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
 import { SunMoon } from "@/components/weather/panels";
 import { PlaceSearch } from "@/components/weather/place-search";
+import { WeatherIcon } from "@/components/weather/weather-icon";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
@@ -19,7 +20,7 @@ import { useNow } from "@/hooks/use-now";
 import type { LatLon } from "@/hooks/use-queries";
 import type { GeoPlace, WeatherData } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { describeWeather, forecastWindow, precipOutlook, skyColors } from "@/lib/weather";
+import { describeWeather, forecastWindow, precipOutlook, skyColors, tempGradient, rangePercent } from "@/lib/weather";
 
 export type Units = "c" | "f";
 const TEMP_OPTIONS: SegmentOption<Units>[] = [
@@ -112,19 +113,14 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const wind = React.useCallback((k: number) => `${Math.round(fmt.windValue(k))} ${fmt.windUnit}`, [fmt]);
 
   // Day picked in the 10-day list drives the hourly chart; a new place starts on today.
-  const [day, setDay] = React.useState(0);
-  const placeKey = data ? `${data.latitude},${data.longitude},${data.daily[0]?.date}` : "";
-  const [shownKey, setShownKey] = React.useState(placeKey);
-  if (shownKey !== placeKey) {
-    setShownKey(placeKey);
-    setDay(0);
-  }
+  const [selectedDate, setSelectedDate] = React.useState<string | null>(null);
+  const day = data?.daily.findIndex((d) => d.date === (selectedDate ?? s?.today?.date)) ?? -1;
+  const date = day < 0 ? null : data?.daily[day]?.date;
+  const upcoming = !date || date === s?.today?.date;
   const dayHours = React.useMemo(() => {
     if (!data) return [];
-    const d = data.daily[day];
-    if (day === 0 || !d) return data.hourly.slice(0, 24);
-    return data.hourly.filter((h) => h.time.startsWith(d.date));
-  }, [data, day]);
+    return upcoming || !date ? data.hourly.slice(0, 24) : data.hourly.filter((h) => h.time.startsWith(date));
+  }, [data, date, upcoming]);
   const outlook = React.useMemo(
     () =>
       data
@@ -146,7 +142,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
         actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
         actions={
           <>
-            <PlaceSearch onSelect={onSelectPlace} custom={custom} near={near} className="w-full sm:min-w-0 sm:flex-1" />
+            <PlaceSearch onSelect={(place) => { setSelectedDate(null); onSelectPlace(place); }} custom={custom} near={near} className="w-full sm:min-w-0 sm:flex-1" />
             {/* Unit + refresh wrap together, below the search on the narrowest screens. */}
             <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto">
               <span className="mr-auto text-sm font-medium text-muted-foreground sm:hidden">Temperature</span>
@@ -196,15 +192,29 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 <p className="mb-2 text-xs font-medium text-white/90">
                   {data.stale || isError ? "Last forecast" : "Local conditions"} · {formatClock(isoMinutes(c.time))}
                 </p>
-                {/* The live sky behind already shows the conditions, so no separate icon here. */}
-                <div className="text-7xl leading-none font-light tracking-tight tabular-nums [text-shadow:0_2px_24px_rgba(0,0,0,0.22)] sm:text-8xl">{t(c.temp)}</div>
-                <p className="mt-2 text-lg font-semibold">{c.label ?? desc.label}</p>
-                <p className="text-sm text-white/80">
-                  Feels like {t(c.feelsLike)}{s.today && <> · H {t(s.today.max)} · L {t(s.today.min)}</>}
-                </p>
+                <div className="mt-6 flex items-center gap-2">
+                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-ml-2 size-16 drop-shadow-lg sm:size-20" />
+                  <div>
+                    <h3 className="text-xl font-semibold tracking-tight">{c.label ?? desc.label}</h3>
+                    <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
+                  </div>
+                </div>
+                <div className="mt-5 flex items-baseline gap-1 text-6xl font-light tracking-tight tabular-nums sm:text-7xl">
+                  {t(c.temp)}<span className="text-2xl">{units.toUpperCase()}</span>
+                </div>
+                {s.today && !data.stale && !isError && (
+                  <div className="mt-4 flex max-w-sm items-center gap-3 text-sm font-medium tabular-nums">
+                    <span>Low {t(s.today.min)}</span>
+                    <div className="relative h-2 flex-1 rounded-full" style={{ background: tempGradient(s.today.min, s.today.max) }}
+                      role="img" aria-label={"Current temperature " + t(c.temp) + " on today's forecast scale"}>
+                      <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-slate-900 shadow"
+                        style={{ left: rangePercent(c.temp, s.today.min, s.today.max) + "%" }} />
+                    </div>
+                    <span>High {t(s.today.max)}</span>
+                  </div>
+                )}
                 {outlook ? (
-                  <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-xs font-medium text-white/90">
-                    <Sparkles className="size-3.5 text-amber-200" aria-hidden="true" />
+                  <p className="mt-5 max-w-sm text-sm text-pretty text-white/90">
                     {outlook}
                   </p>
                 ) : null}
@@ -215,10 +225,10 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             </div>
 
             <div className="lg:col-span-7">
-              <HourlyForecast hours={dayHours} isToday={day === 0 && !data.stale && !isError} title={day === 0 ? "Next 24 hours" : dayTitle(data.daily[day]?.date)} units={fmt} />
+              <HourlyForecast hours={dayHours} isToday={upcoming && !data.stale && !isError && dayHours[0]?.time.slice(0, 13) === c.time.slice(0, 13)} title={upcoming ? "Next 24 hours" : dayTitle(date ?? undefined)} units={fmt} />
             </div>
             <div className="lg:col-span-7">
-              <Instruments data={data} sun={s} t={t} wind={wind} />
+              <Instruments data={data} t={t} wind={wind} />
             </div>
           </div>
           <details className="mt-4">
@@ -228,7 +238,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-12">
               {data.daily.length ? (
                 <div className="lg:col-span-7">
-                  <DailyForecast days={data.daily} selected={day} onSelect={setDay} current={c.temp} units={fmt} />
+                  <DailyForecast days={data.daily} selected={day} onSelect={(index) => setSelectedDate(index === day ? null : data.daily[index].date)} current={s.today && !data.stale ? c.temp : null} units={fmt} />
                 </div>
               ) : null}
               <div className="lg:col-span-5">
