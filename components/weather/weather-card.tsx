@@ -11,7 +11,6 @@ import { Instruments } from "@/components/weather/instruments";
 import { DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
 import { SunMoon } from "@/components/weather/panels";
 import { PlaceSearch } from "@/components/weather/place-search";
-import { WeatherIcon } from "@/components/weather/weather-icon";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
@@ -143,8 +142,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
     <section id="weather" aria-labelledby="weather-title" className="lazy-section scroll-mt-4 pt-6 sm:pt-10">
       <SectionIntro
         id="weather-title"
-        eyebrow="Weather"
-        title="Forecast & local time"
+        title="Weather"
         actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
         actions={
           <>
@@ -190,11 +188,9 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             >
               <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
               <p className="relative z-10 flex items-center gap-1.5 text-sm font-medium text-white/90">
-                {custom && !precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
+                {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" title={placeLabel}>{placeLabel}</span>
-                <Chip tone="sky" className="ms-1 uppercase">
-                  {precise ? "Precise location" : custom ? "Searched" : "Approx. location"}
-                </Chip>
+                {!custom && <Chip tone="sky" className="ms-1">Approximate</Chip>}
               </p>
               <div className="relative z-10 mt-4">
                 <p className="mb-2 text-xs font-medium text-white/90">
@@ -214,22 +210,8 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 ) : null}
                 <Nowcast quarters={data.nowcast ?? []} />
               </div>
-              <div className="relative z-10 mt-auto pt-6">
-                {data.hourly.length >= 5 && (
-                  <ol aria-label="Upcoming hours" className="mb-3 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/15 bg-black/20 py-3 backdrop-blur-sm">
-                    {data.hourly.slice(1, 5).map((h) => (
-                      <li key={h.time} className="flex flex-col items-center text-xs tabular-nums">
-                        {formatClock(isoMinutes(h.time), { minute: undefined })}
-                        <span role="img" aria-label={describeWeather(h.code).label}>
-                          <WeatherIcon code={h.code} isDay={h.isDay} className="my-1 size-9" />
-                        </span>
-                        <strong className="text-base font-medium">{t(h.temp)}</strong>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-              <LocalClock tz={data.timezone} className="tile relative z-10 px-4 py-3" />
+              <div className="h-5" />
+              <LocalClock tz={data.timezone} className="tile relative z-10 mt-auto px-4 py-3" />
             </div>
 
             <div className="lg:col-span-7">
@@ -238,15 +220,22 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <div className="lg:col-span-7">
               <Instruments data={data} sun={s} t={t} wind={wind} />
             </div>
-            {data.daily.length ? (
-              <div className="lg:col-span-7">
-                <DailyForecast days={data.daily} selected={day} onSelect={setDay} current={c.temp} units={fmt} />
-              </div>
-            ) : null}
-            <div className="lg:col-span-5">
-              <SunMoon s={s} />
-            </div>
           </div>
+          <details className="mt-4">
+            <summary className="w-fit cursor-pointer rounded-lg py-2 text-sm font-medium text-primary">
+              {data.daily.length ? data.daily.length + "-day forecast · " : ""}Sun &amp; moon
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {data.daily.length ? (
+                <div className="lg:col-span-7">
+                  <DailyForecast days={data.daily} selected={day} onSelect={setDay} current={c.temp} units={fmt} />
+                </div>
+              ) : null}
+              <div className="lg:col-span-5">
+                <SunMoon s={s} />
+              </div>
+            </div>
+          </details>
 
           {data.stale || isError ? (
             <p role="status" className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
@@ -255,7 +244,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             </p>
           ) : null}
           <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">
-            Conditions as of {formatClock(isoMinutes(c.time))} local time · Weather &amp; air quality by{" "}
+            Weather &amp; air quality by{" "}
             <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
               Open-Meteo.com
             </a>{" "}

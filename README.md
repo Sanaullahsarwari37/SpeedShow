@@ -1,6 +1,6 @@
 # SpeedShow by TalkNest
 
-A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: large download readout, live throughput chart and sky weather card. Like fast.com, it starts measuring download the moment the page opens and adds live local time, weather and connection details.
+A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: calibrated speed dial, live throughput chart and sky weather card. Like fast.com, it starts measuring download the moment the page opens and adds live local time, weather and connection details.
 
 **Measures:** download, upload, idle latency, jitter and **loaded latency** (bufferbloat), with a live trace.
 **Also shows:** public IP, ISP + ASN, location, a live local clock for any city, weather (now, hourly temperature / precipitation / wind tabs, 10 days), a plain-language rain outlook, UV, air quality, sun position and moon phase.
@@ -19,7 +19,7 @@ Node 20.9+. Set `NEXT_PUBLIC_SITE_URL=https://your-domain.com` in production (ca
 
 The browser sends ten idle probes to Cloudflare after a warm-up. At least three must succeed. Ping is the median and jitter is the mean absolute change between successive successful probes.
 
-Each transfer lasts 5–15 seconds with adaptive parallel requests. Download averages all bytes over elapsed time after the first second, including pauses. Upload divides successful POST payloads by the full stage duration. Unfinished uploads are excluded, which can understate speeds on slow or high-latency links. Live upload uses browser progress events and may briefly exceed the final rate.
+Each transfer lasts 5–15 seconds with adaptive parallel requests. Download averages all bytes over elapsed time after the first second, including pauses. Upload divides successful POST payloads by the full stage duration. Unfinished uploads are excluded, which can understate speeds on slow or high-latency links. The upload dial and graph use the running average of confirmed bytes. Browser progress events estimate data usage. The provider comes from IP lookup. Cloudflare serves the test, so results include the path beyond the provider.
 
 The bufferbloat grade uses the larger of the two loaded median pings minus the idle median. Both directions must have samples. Routing, Wi-Fi, VPNs and other traffic can affect results. Data usage is an estimate of payload bytes and excludes protocol overhead.
 
@@ -44,7 +44,7 @@ Forecast and air quality are fetched together. The browser refreshes every 15 mi
 
 - **Smooth scrolling:** `components/smooth-scroll.tsx` runs [Lenis](https://github.com/darkroomengineering/lenis) for inertial wheel scrolling and eased in-page jumps (offset for the sticky header). Touch devices keep native scrolling; "reduce motion" turns smoothing off. Nested scrollers opt out with `data-lenis-prevent`.
 - **Scroll reveals:** add `data-reveal` (one block) or `data-reveal="stagger"` (children follow one by one). `components/reveal-observer.tsx` uses one IntersectionObserver and picks up late content. Content is only hidden once JS runs, so it stays visible without JS and to search engines.
-- **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); download stays visible during upload, with charts under Show details. numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
+- **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); download stays visible during upload, with further metrics under Details. numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
 - All motion is off with `prefers-reduced-motion`.
 
 ## SEO

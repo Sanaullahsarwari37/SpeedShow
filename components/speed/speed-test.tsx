@@ -2,16 +2,15 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Check, ChevronDown, Database, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
+import { Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-react";
 
 import { NetworkCard } from "@/components/network-card";
-import { SignalWaves } from "@/components/speed/signal-waves";
 import { SpeedReadout } from "@/components/speed/readout";
 import { LiveChart } from "@/components/speed/live-chart";
 import { ReadyFor } from "@/components/speed/ready-for";
-import { LatencyTile, UnitSwitch } from "@/components/speed/result-tiles";
+import { LatencyTile, SpeedSummary, UnitSwitch } from "@/components/speed/result-tiles";
 import { Button } from "@/components/ui/button";
-import { Chip, SectionIntro } from "@/components/ui/primitives";
+import { Chip } from "@/components/ui/primitives";
 import { Surface } from "@/components/ui/surface";
 import type { Units } from "@/components/weather/weather-card";
 import { WeatherCardSkeleton } from "@/components/weather/weather-skeleton";
@@ -19,7 +18,7 @@ import { useNetworkInfo, useWeather } from "@/hooks/use-queries";
 import { useSpeedTest } from "@/hooks/use-speed-test";
 import { useStoredState } from "@/hooks/use-stored";
 import { useFlash } from "@/hooks/use-ui";
-import { coloDistanceKm, coloName, formatDistance } from "@/lib/colos";
+import { coloName } from "@/lib/colos";
 import { formatBytes, formatMs, speedLabel, type RateUnit } from "@/lib/format";
 import { rateConnection } from "@/lib/rating";
 import { preloadEngine } from "@/lib/speedtest";
@@ -115,19 +114,13 @@ export function SpeedTest() {
     flashShared((await copyText(`${text} — ${url}`)) ? "done" : "failed");
   };
 
-  // The test server (nearest Cloudflare data centre on the network path) and how far away it is.
   const colo = result?.colo ?? state.colo;
-  const km = coloDistanceKm(colo, network.data?.latitude, network.data?.longitude);
-  const serverLabel = colo ? `${coloName(colo)}${km != null ? ` · ${formatDistance(km)}` : ""}` : (result?.server ?? "Cloudflare");
-
-  const status = {
-    idle: "Press play to test your connection",
-    download: `Testing via ${serverLabel}`,
-    latency: colo ? `Connected to ${serverLabel}` : "Measuring idle latency…",
-    upload: state.liveLoaded != null ? `Measuring upload · ping ${formatMs(state.liveLoaded)} ms under load` : "Measuring upload speed…",
-    done: `Tested via ${serverLabel}`,
-    error: "",
-  }[phase];
+  const provider = network.isFetching ? "Detecting…" : network.isError ? null : network.data?.isp ?? network.data?.org;
+  const server = colo ? coloName(colo) : "Cloudflare";
+  const retest = () => {
+    void refetchNetwork();
+    void start();
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -140,19 +133,19 @@ export function SpeedTest() {
 
       {/* ───────────── Speed test ───────────── */}
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
-        <Surface
-          as="div"
-          variant="console"
-          className="speed-panel rise-in lg:col-span-12"
-        >
-          <SignalWaves />
-          <div className="relative flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-6">
-            <h1 className="text-sm font-semibold tracking-tight sm:text-lg">Internet speed test</h1>
+        <Surface as="div" className="rise-in lg:col-span-12">
+          <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-5">
+            <h1 className="text-sm font-semibold tracking-tight sm:text-lg">Speed test</h1>
             <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
           </div>
-          <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : start} />
-          <div className="relative mt-5 flex flex-col items-center gap-3 px-4">
-            {status && <p className="min-h-4 text-center text-xs text-muted-foreground">{status}</p>}
+          <div className="grid items-center gap-5 px-4 pb-6 sm:px-7 md:grid-cols-2 md:gap-8 lg:px-12">
+            <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+            <div className="min-w-0 space-y-5 md:py-5">
+              <SpeedSummary state={state} unit={rateUnit} />
+              <LiveChart unit={rateUnit} series={state.series} live={live} />
+            </div>
+          </div>
+          <div className="flex flex-col items-center px-4">
             {phase === "error" ? (
               <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
                 <X className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -168,48 +161,48 @@ export function SpeedTest() {
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
-          <div className="relative mt-6 grid grid-cols-2 items-center gap-1 border-t border-border bg-surface/65 px-4 py-2 text-xs text-muted-foreground sm:grid-cols-3 sm:px-7">
-            <span className="hidden items-center gap-2 sm:flex"><Globe2 className="size-4" aria-hidden="true" /> Cloudflare · {colo ?? "Auto"}</span>
-            <Button variant="ghost" className="justify-self-start px-1 text-xs text-primary sm:justify-self-center sm:px-4 sm:text-sm" aria-expanded={expanded} aria-controls="speed-details" onClick={() => setExpanded(!expanded)}>
-              {expanded ? "Hide details" : "Show details"} <ChevronDown className={expanded ? "rotate-180" : ""} />
-            </Button>
-            <span className="flex items-center justify-end gap-2 tabular-nums"><Database className="size-4" aria-hidden="true" />{formatBytes(state.bytes)} estimated</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted px-4 py-3 sm:px-7">
+            <div className="flex min-w-0 items-center gap-3 text-xs">
+              <Globe2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="truncate font-medium">{network.data?.source === "local-preview" ? "Local server · " : ""}{provider || "Provider unavailable"}</p>
+                <p className="mt-0.5 break-words text-muted-foreground">Test server · {server.startsWith("Cloudflare") ? server : "Cloudflare · " + server}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" aria-expanded={expanded} aria-controls="speed-details" onClick={() => setExpanded(!expanded)}>
+                {expanded ? "Hide details" : "Details"} <ChevronDown className={expanded ? "rotate-180" : ""} />
+              </Button>
+              {result && <Button size="sm" onClick={share} aria-live="polite">
+                {shared === "done" ? <Check /> : shared === "failed" ? <X /> : <Share2 />}
+                {shared === "done" ? "Copied" : shared === "failed" ? "Couldn't copy" : "Share"}
+              </Button>}
+            </div>
           </div>
         </Surface>
 
-        <div id="speed-details" hidden={!expanded} className="lg:col-span-12">
-          {expanded && (
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <LatencyTile state={state} />
-              <Surface as="div" variant="console">
-                <LiveChart unit={rateUnit} series={state.series} live={live} />
-              </Surface>
-            </div>
-          )}
+        <div id="speed-details" hidden={!expanded} className="space-y-4 lg:col-span-12">
+          <LatencyTile state={state} />
+          <p className="text-xs text-muted-foreground">
+            Estimated test data · {formatBytes(state.bytes)}. This measures the route through your network to Cloudflare.
+          </p>
+          {expanded && rating && result ? (
+            <Surface as="div" className="rise-in px-4 py-4 sm:px-5 lg:col-span-12">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                  <Chip tone={TIER_TONE[rating.tier]} icon={Zap}>
+                    {rating.label}
+                  </Chip>
+                  <p className="min-w-0 text-sm text-pretty text-muted-foreground">{rating.blurb}</p>
+                </div>
+              </div>
+              <div className="mt-4 border-t border-border pt-4">
+                <p className="mb-2.5 text-xs font-medium text-muted-foreground">Estimated performance per device</p>
+                <ReadyFor result={result} />
+              </div>
+            </Surface>
+          ) : null}
         </div>
-
-        {rating && result ? (
-          <Surface as="div" className="rise-in px-4 py-4 sm:px-5 lg:col-span-12">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                <Chip tone={TIER_TONE[rating.tier]} icon={Zap}>
-                  {rating.label}
-                </Chip>
-                <p className="min-w-0 text-sm text-pretty text-muted-foreground">{rating.blurb}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Button size="sm" onClick={share} aria-live="polite">
-                  {shared === "done" ? <Check /> : shared === "failed" ? <X /> : <Share2 />}
-                  {shared === "done" ? "Copied to clipboard" : shared === "failed" ? "Couldn't copy" : "Share result"}
-                </Button>
-              </div>
-            </div>
-            <div className="mt-4 border-t border-border pt-4">
-              <p className="mb-2.5 text-xs font-medium text-muted-foreground">Estimated performance per device</p>
-              <ReadyFor result={result} />
-            </div>
-          </Surface>
-        ) : null}
       </section>
 
       {/* ───────────── Weather & local time ───────────── */}
@@ -230,8 +223,7 @@ export function SpeedTest() {
       />
 
       {/* ───────────── Connection ───────────── */}
-      <section id="network" aria-labelledby="network-title" className="scroll-mt-4 pt-6 sm:pt-10">
-        <SectionIntro id="network-title" eyebrow="Network" title="Your connection" />
+      <section id="network" aria-label="Network" className="scroll-mt-4 pt-6 sm:pt-10">
         <div data-reveal="stagger" className="grid grid-cols-1">
           <NetworkCard data={network.data} isLoading={network.isPending} isError={network.isError} isFetching={network.isFetching} onRetry={retryNetwork} />
         </div>

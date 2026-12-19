@@ -1,13 +1,43 @@
-"use client";
-
+import { memo } from "react";
 import { Play, RotateCcw, Square } from "lucide-react";
 
-import { LiveDot } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { useSvgId } from "@/hooks/use-ui";
 import { useEased } from "@/hooks/use-live";
 import type { TestState } from "@/hooks/use-speed-test";
-import { formatMs, formatRate, speedLabel, type RateUnit } from "@/lib/format";
+import { formatRate, type RateUnit } from "@/lib/format";
+import { dialFraction, scales } from "@/lib/dial";
 import { METRICS } from "@/lib/theme";
+
+const START = 145;
+const SWEEP = 250;
+const point = (fraction: number, radius: number) => {
+  const radians = (START + fraction * SWEEP) * Math.PI / 180;
+  return { x: 220 + radius * Math.cos(radians), y: 214 + radius * Math.sin(radians) };
+};
+const start = point(0, 161);
+const end = point(1, 161);
+const arc = `M${start.x} ${start.y} A161 161 0 1 1 ${end.x} ${end.y}`;
+
+const Scale = memo(function Scale({ unit }: { unit: RateUnit }) {
+  const marks = scales[unit];
+  const steps = (marks.length - 1) * 6;
+  return (
+    <g fill="currentColor" className="text-muted-foreground">
+      {Array.from({ length: steps + 1 }, (_, i) => {
+        const major = i % 6 === 0;
+        const a = point(i / steps, 146);
+        const b = point(i / steps, major ? 133 : 141);
+        return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeOpacity={major ? 0.8 : 0.36} strokeWidth={major ? 2 : 1.5} />;
+      })}
+      {marks.map((v, i) => (
+        <text key={v} {...point(i / (marks.length - 1), 189)} fontSize="16" fontWeight="500" textAnchor="middle" dominantBaseline="central">
+          {v >= 1000 ? v / 1000 + "k" : v}
+        </text>
+      ))}
+    </g>
+  );
+});
 
 interface Props {
   state: TestState;
@@ -15,47 +45,57 @@ interface Props {
   onToggle: () => void;
 }
 
+function Dial({ value, unit, uploading, label }: { value: number | null; unit: RateUnit; uploading: boolean; label: string }) {
+  const id = useSvgId("dial");
+  const eased = useEased(value ?? 0);
+  const fraction = dialFraction(eased, unit);
+  const tip = point(fraction, 161);
+  const rate = formatRate(value, unit);
+  const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
+  return (
+    <svg viewBox="0 0 440 382" className="w-full tabular-nums" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
+          <stop stopColor={uploading ? ink.to : "var(--primary)"} />
+          <stop offset="1" stopColor={uploading ? ink.from : ink.to} />
+        </linearGradient>
+      </defs>
+      <Scale unit={unit} />
+      <g strokeWidth="13" strokeLinecap="round" fill="none">
+        <path d={arc} stroke="var(--border)" />
+        {fraction > 0 && <path d={arc} stroke={`url(#${id})`} pathLength="1" strokeDasharray={`${fraction} 1`} />}
+      </g>
+      {value != null && <circle cx={tip.x} cy={tip.y} r="8" stroke="var(--surface)" strokeWidth="3" fill={ink.from} />}
+      <g textAnchor="middle" fill="currentColor">
+        <text x="220" y="153" fontSize="17" fontWeight="500" className="text-muted-foreground">{label}</text>
+        <text x="220" y="232" fontSize="82" fontWeight="600" letterSpacing="-4">{value == null ? "—" : rate.value}</text>
+        <text x="220" y="263" fontSize="19" fontWeight="600" fill={ink.from}>{rate.unit}</text>
+        <text x="220" y="375" fontSize="14" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>
+      </g>
+    </svg>
+  );
+}
+
 export function SpeedReadout({ state, unit, onToggle }: Props) {
-  const { phase, running, download, upload, latency, live } = state;
-  const measuring = phase === "download";
-  const eased = useEased(measuring ? live : download ?? 0);
-  const rate = formatRate(measuring ? eased : download, unit);
+  const { phase, running, download, live } = state;
+  const uploading = phase === "upload";
+  const value = uploading || phase === "download" ? live : download;
+  const label = {
+    idle: "Ready",
+    latency: "Checking ping",
+    download: "Download",
+    upload: "Upload",
+    done: "Download",
+    error: download ? "Download" : "Test interrupted",
+  }[phase];
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
-  const secondary = [
-    { metric: METRICS.upload, text: phase === "upload" ? speedLabel(live, unit) : upload != null ? speedLabel(upload, unit) : "—" },
-    { metric: METRICS.ping, text: latency != null ? formatMs(latency) + " ms" : "—" },
-    { metric: METRICS.jitter, text: state.jitter != null ? formatMs(state.jitter) + " ms" : "—" },
-  ];
-
   return (
-    <div className="relative mt-6 flex flex-col items-center sm:mt-3">
-      <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground sm:text-base">
-        {running && <LiveDot className="text-primary" />}
-        {measuring ? "Measuring download speed" : download != null ? "Your download speed" : phase === "latency" ? "Checking your connection" : "Download speed"}
-      </p>
-      <div className="my-3 flex items-center justify-center gap-3 sm:gap-6">
-        <span className="text-[clamp(3.25rem,16vw,10rem)] leading-none font-semibold tracking-[-0.045em] tabular-nums">
-          {download != null || measuring ? rate.value : "—"}
-        </span>
-        <div className="flex flex-col items-center gap-1.5 sm:gap-3">
-          <span className="text-lg font-semibold tracking-tight text-primary sm:text-3xl">{rate.unit}</span>
-          <Button size="icon" variant="liquid" aria-label={action} title={action} onClick={onToggle}
-            className="size-11 sm:size-14 sm:[&_svg]:size-5">
-            <Icon className={running ? "fill-current" : undefined} />
-          </Button>
-        </div>
-      </div>
-      <dl className="mt-6 grid w-full max-w-lg grid-cols-3 divide-x divide-border">
-        {secondary.map(({ metric, text }) => (
-          <div key={metric.label} className="text-center">
-            <dt className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <metric.icon className={"size-4 " + metric.text} aria-hidden="true" />{metric.label}
-            </dt>
-            <dd className="mt-1 text-sm font-semibold tracking-tight tabular-nums sm:text-2xl">{text}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="relative mx-auto w-full max-w-[28rem]">
+      <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
+      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="absolute bottom-[10%] left-1/2 h-9 -translate-x-1/2 px-4 text-xs min-[420px]:h-11 min-[420px]:px-6 min-[420px]:text-sm">
+        <Icon className={running ? "fill-current" : undefined} /> {action}
+      </Button>
     </div>
   );
 }

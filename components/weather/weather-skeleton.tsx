@@ -14,7 +14,7 @@ function CardShell({ className, children }: { className?: string; children: Reac
   );
 }
 
-/** Mirrors the weather grid (Now card, hourly, details, 10-day, sun & moon), so nothing jumps when data lands. */
+/** Mirrors the weather grid (current conditions, hourly, details), so nothing jumps when data lands. */
 export function WeatherBodySkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12" role="status" aria-busy="true" aria-label="Loading weather">
@@ -43,24 +43,6 @@ export function WeatherBodySkeleton() {
               </div>
             </div>
           ))}
-        </div>
-      </CardShell>
-      <CardShell className="lg:col-span-7">
-        <div className="space-y-4 p-5">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Skeleton className="h-4 w-10" />
-              <Skeleton className="size-5 rounded-full" />
-              <Skeleton className="h-1.5 flex-1 rounded-full" />
-              <Skeleton className="h-4 w-7" />
-            </div>
-          ))}
-        </div>
-      </CardShell>
-      <CardShell className="lg:col-span-5">
-        <div className="space-y-4 p-5 sm:px-6">
-          <Skeleton className="mx-auto h-28 w-full max-w-72 rounded-t-full" />
-          <Skeleton className="h-4 w-full" />
         </div>
       </CardShell>
     </div>

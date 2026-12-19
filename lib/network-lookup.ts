@@ -115,12 +115,13 @@ function merge(info: RawNetwork, platform: RawNetwork | null): RawNetwork {
 /**
  * Look up the caller's IP, ISP and location.
  * The IP only comes from trusted platform headers and is validated with net.isIP
- * before it is placed in an upstream URL. Private addresses (local dev) fall back
- * to the server's public IP. Results are cached per IP for 10 minutes.
+ * before it is placed in an upstream URL. Only a local preview may fall back to its own public IP. Results are cached per IP for 10 minutes.
  */
 export async function lookupNetwork(req: Request): Promise<RawNetwork | null> {
   const ip = getClientIp(req);
   const publicIp = ip && !isPrivateIp(ip) ? ip : null;
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(req.url).hostname);
+  if (!publicIp && !local) return null;
   const cacheKey = publicIp ?? "self";
   const cached = cache.get(cacheKey);
   if (cached) return cached;
@@ -135,6 +136,7 @@ export async function lookupNetwork(req: Request): Promise<RawNetwork | null> {
   }
 
   const result = info ? merge(info, platform) : platform;
-  if (result) cache.set(cacheKey, result);
+  if (result && !publicIp) result.source = "local-preview";
+  if (result && publicIp) cache.set(cacheKey, result);
   return result;
 }

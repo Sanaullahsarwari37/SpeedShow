@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Clock, Copy, Eye, EyeOff, Hash, MapPin, Network, RefreshCw, Server, ShieldAlert, ShieldCheck, WifiOff, X, type LucideIcon } from "lucide-react";
+import { Check, Clock, Copy, Eye, EyeOff, Hash, MapPin, Network, RefreshCw, Server, ShieldAlert, WifiOff, X, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Chip, Skeleton } from "@/components/ui/primitives";
@@ -42,7 +42,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
       <SurfaceHeader
         id="connection-title"
         icon={Network}
-        title="Detected from your IP address"
+        title={data?.source === "local-preview" ? "Local server network" : "Connection details"}
         actions={
           <>
             <Button variant="ghost" size="icon" aria-label={hidden ? "Show IP address" : "Hide IP address"} aria-pressed={hidden} title={hidden ? "Show IP address" : "Hide IP address"} onClick={() => setHidden((v) => !v)}>
@@ -109,11 +109,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
                 <Chip tone="warning" icon={ShieldAlert}>
                   {data.vpn.reasons[0] ?? "VPN / proxy"}
                 </Chip>
-              ) : (
-                <Chip tone="success" icon={ShieldCheck}>
-                  Direct connection
-                </Chip>
-              )}
+              ) : null}
             </div>
           </div>
 

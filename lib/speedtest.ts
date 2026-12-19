@@ -9,7 +9,8 @@ export const PHASE_ORDER = ["latency", "download", "upload"] as const;
 
 export interface TestUpdate extends SpeedMetrics {
   phase: Phase;
-  /** Live throughput (Mbps) for the active direction: the rate over the last second. */
+  elapsedMs: number;
+  /** Download over the latest second or average confirmed upload, in Mbps. */
   live: number;
   /** Latest ping (ms) measured while the line is busy, during download/upload; null otherwise. */
   liveLoaded: number | null;
@@ -204,7 +205,8 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   let downMeter: Meter | null = null;
   let upMeter: Meter | null = null;
   const bytes = () => (downMeter?.total ?? 0) + (upMeter?.total ?? 0);
-  const emit = (phase: Phase, live: number, liveLoaded: number | null) => onUpdate({ ...metrics, phase, live, liveLoaded, bytes: bytes(), colo });
+  const startedAt = performance.now();
+  const emit = (phase: Phase, live: number, liveLoaded: number | null) => onUpdate({ ...metrics, elapsedMs: performance.now() - startedAt, phase, live, liveLoaded, bytes: bytes(), colo });
 
   /* ---------------- 1. Latency on the quiet line ---------------- */
   // Which data centre anycast routed us to, looked up alongside the pings.
@@ -225,7 +227,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
   // waiting for each other: about one round trip in total instead of one per ping.
   // The warm-up may include DNS + TLS, so it gets longer; each ping is dropped after 3 s.
   const warm = await probe(signal, true, 8000).catch(fail);
-  colo ??= warm.colo;
+  colo = warm.colo ?? colo;
   const settled = await Promise.allSettled(
     Array.from({ length: CFG.pings }, async (_, i) => {
       await sleep(i * CFG.pingGapMs, signal);
@@ -260,7 +262,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         try {
           const res = await fetch(`${BASE}/__down?bytes=${CFG.downBytes}&r=${nonce()}`, { signal: ctl.signal, cache: "no-store" });
           if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-          colo ??= res.headers.get("cf-meta-colo");
+          colo = res.headers.get("cf-meta-colo") ?? colo;
           const reader = res.body.getReader();
           for (;;) {
             const { done, value } = await reader.read();
@@ -343,7 +345,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
       for (;;) {
         await sleep(CFG.tickMs, signal);
         if (fatal) throw fatal;
-        const live = meter.tick();
+        const receivedRate = meter.tick();
         const t = meter.elapsed();
         if (meter.total !== lastBytes) {
           lastBytes = meter.total;
@@ -351,10 +353,12 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         } else if (performance.now() - lastMove > CFG.stallMs) {
           throw new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
         }
+        metrics[dir] = estimate.sample(t, meter.total);
+        // Socket buffers can absorb an upload faster than the server receives it.
+        const live = dir === "upload" ? metrics.upload ?? 0 : receivedRate;
         // Add connections as the line proves faster (one stream can't fill a fast or distant line).
         const want = Math.min(maxStreams, streamsFor(live));
         if (t > 1000 && want > streams) for (; streams < want; streams++) workers.push(worker());
-        metrics[dir] = estimate.sample(t, meter.total);
         const lm = median(loaded);
         if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
         emit(dir, live, liveLoaded);

@@ -8,10 +8,10 @@ import { Chip, LiveDot } from "@/components/ui/primitives";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
 import type { TestState } from "@/hooks/use-speed-test";
-import { formatMs, type RateUnit } from "@/lib/format";
+import { formatMs, speedLabel, type RateUnit } from "@/lib/format";
 import { bufferbloatGrade } from "@/lib/rating";
 import { METRICS, type MetricKey } from "@/lib/theme";
-import { cn, cssVars } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const LABEL = "flex items-center gap-1.5 text-xs font-medium text-muted-foreground";
 
@@ -76,3 +76,28 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
     </Surface>
   );
 });
+
+export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+      {(["download", "upload", "ping", "jitter"] as const).map((key) => {
+        const metric = METRICS[key];
+        const active = state.phase === (key === "ping" ? "latency" : key);
+        const speed = key === "download" || key === "upload";
+        const value = active && speed ? state.live : state[key === "ping" ? "latency" : key];
+        return (
+          <div key={key}>
+            <dt className={LABEL}>
+              <metric.icon className={cn("size-4", metric.text)} aria-hidden="true" />
+              {metric.label}
+              {active && <LiveDot className={metric.text} />}
+            </dt>
+            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
+              {value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}

@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { Phase } from "@/lib/speedtest";
-
 /** Time constant of the easing: ~63 % of the way to the target in this many ms. */
 const EASE_MS = 110;
 
@@ -46,5 +44,6 @@ export function useEased(target: number) {
 export type Direction = "download" | "upload";
 export interface SeriesPoint {
   phase: Direction;
+  elapsedMs: number;
   mbps: number;
 }

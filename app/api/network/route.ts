@@ -22,5 +22,5 @@ export async function GET(req: Request): Promise<Response> {
 
   const vpn = await detectVpn(info, ua, info.ip === publicIp ? flags : undefined);
   // Personal data: never store on shared caches.
-  return json({ ...info, vpn }, { cache: "private, max-age=300" });
+  return json({ ...info, vpn }, { cache: "private, no-store" });
 }

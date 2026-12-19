@@ -15,19 +15,17 @@ export function Chip({ tone = "neutral", icon: Icon, className, children }: { to
 }
 
 /**
- * Section intro: eyebrow, title, and either a quiet note (`aside`) or controls (`actions`) at the end.
+ * Section intro: title, and either a quiet note (`aside`) or controls (`actions`) at the end.
  * Controls drop below the title on narrow screens.
  */
 export function SectionIntro({
   id,
-  eyebrow,
   title,
   aside,
   actions,
   actionsClassName,
 }: {
   id: string;
-  eyebrow: string;
   title: string;
   aside?: React.ReactNode;
   actions?: React.ReactNode;
@@ -36,10 +34,6 @@ export function SectionIntro({
   return (
     <div data-reveal="" className="mb-4 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-center lg:justify-between">
       <div>
-        <p className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[0.16em] text-primary uppercase">
-          <span aria-hidden="true" className="h-0.5 w-5 rounded-full bg-primary" />
-          {eyebrow}
-        </p>
         <h2 id={id} className="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
         </h2>

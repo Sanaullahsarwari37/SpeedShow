@@ -2,19 +2,16 @@
 
 import * as React from "react";
 
-import { Activity } from "lucide-react";
-
 import { LiveDot } from "@/components/ui/primitives";
-import { SurfaceHeader } from "@/components/ui/surface";
 import type { Direction, SeriesPoint } from "@/hooks/use-live";
 import { useSvgId } from "@/hooks/use-ui";
 import { formatRate, type RateUnit } from "@/lib/format";
-import { areaPath, niceMax, smoothPath, toPoints, type Point } from "@/lib/svg";
+import { areaPath, niceMax, smoothPath, type Point } from "@/lib/svg";
 import { METRICS } from "@/lib/theme";
 
 const W = 640;
 const H = 160;
-const BOX = { width: W, height: H, top: 16, bottom: 10 };
+const BOX = { top: 16, bottom: 10 };
 const GRID = [0, 0.25, 0.5, 0.75];
 const DIRS: Direction[] = ["download", "upload"];
 
@@ -22,35 +19,25 @@ const DIRS: Direction[] = ["download", "upload"];
 export const LiveChart = React.memo(function LiveChart({ series, live, unit }: { unit: RateUnit; series: SeriesPoint[]; live: boolean }) {
   const id = useSvgId("c");
   const max = niceMax(Math.max(0.5, ...series.map((p) => p.mbps)) * 1.2);
-  // While running, leave room ahead of the tip; when finished, use the full width.
-  const pts = toPoints(
-    series.map((p) => p.mbps),
-    { ...BOX, max, slots: live ? Math.max(150, series.length) : series.length },
-  );
+  // Use measured time so a delayed browser tick leaves the correct horizontal gap.
+  const first = series[0]?.elapsedMs ?? 0;
+  const duration = (series.at(-1)?.elapsedMs ?? first) - first;
+  const span = Math.max(live ? 10000 : 1, duration);
+  const pts: Point[] = series.map((p) => [
+    W * (p.elapsedMs - first) / span,
+    H - BOX.bottom - p.mbps / max * (H - BOX.top - BOX.bottom),
+  ]);
   const lineFor = (dir: Direction): Point[] => pts.filter((_, i) => series[i].phase === dir);
   const tip = pts[pts.length - 1];
   const tipColor = METRICS[series[series.length - 1]?.phase ?? "download"].ink.from;
 
   return (
     <div className="flex h-full flex-col">
-      <SurfaceHeader
-        icon={Activity}
-        title={
-          <span className="flex items-center gap-2">
-            {live ? "Live speed" : "Speed trace"} <LiveDot on={live} className={live ? METRICS[series.at(-1)?.phase ?? "download"].text : "text-muted-foreground"} />
-          </span>
-        }
-        actions={
-          <span className="flex items-center gap-2 pe-2 text-[0.68rem] sm:text-xs text-muted-foreground">
-            {DIRS.map((d) => (
-              <span key={d} className="flex items-center gap-1.5">
-                <i aria-hidden="true" className={`size-2 rounded-full ${METRICS[d].dot}`} /> {METRICS[d].label}
-              </span>
-            ))}
-          </span>
-        }
-      />
-      <div className="flex flex-1 flex-col justify-center p-4 sm:px-5">
+      <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <LiveDot on={live} className={live ? METRICS[series.at(-1)?.phase ?? "download"].text : "text-muted-foreground"} />
+        {live ? "Live throughput" : "Throughput"}
+        <span className="ml-auto tabular-nums">{(duration / 1000).toFixed(1)} s</span>
+      </div>
       <div className="relative overflow-hidden rounded-[var(--radius-tile)] border border-border bg-gradient-to-b from-foreground/[0.04] to-transparent">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-28 w-full sm:h-32" role="img" aria-label="Real-time download and upload throughput">
           <defs>
@@ -105,8 +92,7 @@ export const LiveChart = React.memo(function LiveChart({ series, live, unit }: {
               );
             })
           : null}
-        {!series.length ? <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">The speed curve appears here during the test</span> : null}
-      </div>
+        {!series.length ? <span className="absolute inset-0 grid place-items-center text-xs text-muted-foreground">Waiting for samples</span> : null}
       </div>
     </div>
   );

@@ -70,9 +70,9 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
           signal: ctrl.signal,
           onUpdate: (u) => {
             if (ctrl.signal.aborted) return;
-            if (u.live > 0 || u.download) gotData = true;
+            if (u.bytes > 0 || u.download) gotData = true;
             const phase = u.phase;
-            const point = phase === "download" || phase === "upload" ? { phase, mbps: u.live } as const : null;
+            const point = phase === "download" || phase === "upload" ? { phase, elapsedMs: u.elapsedMs, mbps: u.live } as const : null;
             setState((s) => ({ ...s, ...u, series: point ? [...s.series, point] : [] }));
           },
         });
