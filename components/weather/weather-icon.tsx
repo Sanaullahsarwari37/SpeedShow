@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { describeWeather, iconName } from "@/lib/weather";
 import { cn } from "@/lib/utils";
 
 /**
@@ -9,58 +10,6 @@ import { cn } from "@/lib/utils";
  *   /weather-icons/static/<name>.svg  the same artwork without animation, for lists and
  *                                     for visitors who prefer reduced motion
  */
-
-/** WMO weather code → Meteocons icon name (day / night variants where they exist). */
-export function iconName(code: number, isDay = true): string {
-  const dn = isDay ? "day" : "night";
-  switch (code) {
-    case 0:
-      return `clear-${dn}`;
-    case 1:
-    case 2:
-      return `partly-cloudy-${dn}`;
-    case 3:
-      return `overcast-${dn}`;
-    case 45:
-      return `fog-${dn}`;
-    case 48:
-      return "fog";
-    case 51:
-      return `partly-cloudy-${dn}-drizzle`;
-    case 53:
-    case 55:
-      return "drizzle";
-    case 56:
-    case 57:
-    case 66:
-    case 67:
-      return "sleet";
-    case 61:
-    case 63:
-    case 65:
-      return "rain";
-    case 71:
-    case 73:
-    case 75:
-    case 77:
-      return "snow";
-    case 80:
-    case 81:
-      return `partly-cloudy-${dn}-rain`;
-    case 82:
-      return "rain";
-    case 85:
-    case 86:
-      return `partly-cloudy-${dn}-snow`;
-    case 95:
-      return `thunderstorms-${dn}-rain`;
-    case 96:
-    case 99:
-      return "hail";
-    default:
-      return "not-available";
-  }
-}
 
 const src = (name: string, animated: boolean) => (animated ? `/weather-icons/${name}.svg` : `/weather-icons/static/${name}.svg`);
 
@@ -98,7 +47,7 @@ function Glyph({ name, animated, className, alt }: { name: string; animated: boo
 
 /** Weather icon for a WMO code (day or night variant). */
 export const WeatherIcon = React.memo(function WeatherIcon({ code, isDay = true, animated = false, className }: { code: number; isDay?: boolean; animated?: boolean; className?: string }) {
-  return <MeteoIcon name={iconName(code, isDay)} animated={animated} className={className} />;
+  return <MeteoIcon name={iconName(code, isDay)} alt={describeWeather(code).label} animated={animated} className={className} />;
 });
 
 /** Sunrise / sunset glyph. */

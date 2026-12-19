@@ -23,9 +23,9 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   /* Radius scale: panel → tile → control */
-  --radius-panel: 1.25rem;
+  --radius-panel: 1.65rem;
   --radius-control: 0.75rem;
-  --radius-tile: 0.875rem;
+  --radius-tile: 1.1rem;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -36,20 +36,23 @@
   --primary: #006d76;
   --primary-foreground: #ffffff;
   --muted: #102e4e0a;
-  --muted-foreground: #50647a;
+  --muted-foreground: #41566e;
   --accent: #00898f14;
   --border: #1437581c;
   --ring: #00838e;
   --surface: #ffffff;
   --edge: rgba(255, 255, 255, 0.7);
   --card-shadow: 0 4px 18px -10px #1b526f26;
-  --frost: #ffffffeb;
+  --frost: #ffffffbc;
   --heading-from: #10233b;
   --heading-to: #34536a;
   --btn-hover: #005861;
-  --glow-top: #09a6ab12;
-  --grid-line: #19587208;
-  --blur: 16px;
+  --aura-left: #56e4d780;
+  --aura-right: #a293ff77;
+  --aura-base: #81c4ff69;
+  --panel: #ffffffa8;
+  --inset: #ffffff73;
+  --blur: 24px;
   /* Form controls need a 3:1 edge against the page (WCAG 1.4.11). */
   --input-border: #8392a3;
   --popover-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 32px -12px rgba(15, 23, 42, 0.22);
@@ -71,19 +74,22 @@
   --primary: #5ee2d6;
   --primary-foreground: #062531;
   --muted: #a4c7f00d;
-  --muted-foreground: #a7bbcf;
+  --muted-foreground: #b8cbe2;
   --accent: #45dfd618;
-  --border: #a2c6ee24;
+  --border: #b1daff30;
   --ring: #5ee2d6;
   --surface: #101e2e;
   --edge: #c0e6ff0d;
   --card-shadow: 0 5px 18px -12px #0006;
-  --frost: #0c1827ee;
+  --frost: #0c1827cc;
   --heading-from: #ffffff;
   --heading-to: #a1a1aa;
   --btn-hover: #96f3e9;
-  --glow-top: #0889931c;
-  --grid-line: #a1caec07;
+  --aura-left: #008f9570;
+  --aura-right: #6348cd78;
+  --aura-base: #1356a469;
+  --panel: #0e1c32ba;
+  --inset: #f0fbff0a;
   --input-border: #637a93;
   --popover-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --shimmer: rgba(255, 255, 255, 0.08);
@@ -142,9 +148,10 @@
 /* Card: solid surface, hairline border, soft shadow and a light top edge (shared rule below). */
 @utility glass {
   position: relative;
-  background: var(--surface);
+  background: var(--panel);
+  backdrop-filter: blur(var(--blur)) saturate(135%);
   border: 1px solid var(--border);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--card-shadow), inset 0 1px var(--edge);
 }
 /* Frosted bar for content scrolling underneath (sticky header only). */
 @utility frosted {
@@ -186,7 +193,7 @@
 @utility tile {
   border-radius: var(--radius-tile);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(7, 23, 45, 0.28);
 }
 /* Quiet headline emphasis: white fading to zinc. */
 @utility text-gradient {
@@ -507,4 +514,35 @@
   max-width: 76rem;
   margin-inline: auto;
   padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+.ambient-light {
+  background:
+    radial-gradient(ellipse 55% 68% at 3% 16%, var(--aura-left), transparent 85%),
+    radial-gradient(ellipse 52% 78% at 98% 38%, var(--aura-right), transparent 86%),
+    radial-gradient(ellipse 64% 48% at 45% 100%, var(--aura-base), transparent);
+}
+
+.inset-glass {
+  border-radius: var(--radius-tile);
+  background: linear-gradient(125deg, var(--inset), transparent), var(--muted);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px var(--edge);
+}
+
+.sky-panel {
+  box-shadow: inset 0 1px var(--edge), 0 20px 44px -28px #07152977;
+}
+
+.meter-well {
+  background: radial-gradient(circle at 50% 45%, var(--accent), transparent 68%);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .ambient-light { display: none; }
+  .glass, .frosted, .inset-glass { background: var(--surface); backdrop-filter: none; }
+}
+
+@supports not (backdrop-filter: blur(2px)) {
+  .glass, .frosted { background: var(--surface); }
 }

@@ -20,7 +20,7 @@ interface Props {
 
 function Cell({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 bg-[var(--surface)] px-5 py-4 sm:px-6">
+    <div className="flex min-w-0 items-start gap-3 bg-surface/50 px-5 py-4 sm:px-6">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
         <Icon className="size-4" aria-hidden="true" />
       </span>
@@ -45,10 +45,10 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
         title={data?.source === "local-preview" ? "Local server network" : "Connection details"}
         actions={
           <>
-            <Button variant="ghost" size="icon" aria-label={hidden ? "Show IP address" : "Hide IP address"} aria-pressed={hidden} title={hidden ? "Show IP address" : "Hide IP address"} onClick={() => setHidden((v) => !v)}>
+            <Button variant="ghost" size="icon" aria-label={hidden ? "Show IP address" : "Hide IP address"} aria-pressed={hidden} data-tip={hidden ? "Show IP address" : "Hide IP address"} onClick={() => setHidden((v) => !v)}>
               {hidden ? <EyeOff /> : <Eye />}
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Refresh connection details" title="Refresh connection details" onClick={onRetry} disabled={isFetching}>
+            <Button variant="ghost" size="icon" aria-label="Refresh connection details" data-tip="Refresh connection details" onClick={onRetry} disabled={isFetching}>
               <RefreshCw className={cn(isFetching && "animate-spin")} />
             </Button>
           </>
@@ -62,9 +62,9 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
             <Skeleton className="h-8 w-56" />
             <Skeleton className="h-5 w-40" />
           </div>
-          <div className="grid grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-px border-t border-border bg-muted sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3 bg-[var(--surface)] px-5 py-4 sm:px-6">
+              <div key={i} className="flex items-center gap-3 bg-surface/50 px-5 py-4 sm:px-6">
                 <Skeleton className="size-8 rounded-lg" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-2.5 w-16" />
@@ -112,7 +112,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
             </div>
           </div>
 
-          <dl className="grid flex-1 grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid flex-1 grid-cols-1 gap-px border-t border-border bg-muted sm:grid-cols-2 lg:grid-cols-4">
             <Cell icon={Server} label="Provider">
               {data.isp ?? data.org ?? "Unknown"}
             </Cell>

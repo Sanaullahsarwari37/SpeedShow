@@ -16,7 +16,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div className="min-w-0 bg-[var(--surface)] px-4 py-3.5 sm:px-5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{value}</dd>
-      {note ? <dd className="truncate text-xs text-muted-foreground" title={note}>{note}</dd> : null}
+      {note ? <dd className="truncate text-xs text-muted-foreground" data-tip={note}>{note}</dd> : null}
     </div>
   );
 }

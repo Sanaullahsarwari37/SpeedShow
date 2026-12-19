@@ -38,7 +38,7 @@ export const LiveChart = React.memo(function LiveChart({ series, live, unit }: {
         {live ? "Live throughput" : "Throughput"}
         <span className="ml-auto tabular-nums">{(duration / 1000).toFixed(1)} s</span>
       </div>
-      <div className="relative overflow-hidden rounded-[var(--radius-tile)] border border-border bg-gradient-to-b from-foreground/[0.04] to-transparent">
+      <div className="inset-glass relative overflow-hidden">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-28 w-full sm:h-32" role="img" aria-label="Real-time download and upload throughput">
           <defs>
             {DIRS.map((d) => (

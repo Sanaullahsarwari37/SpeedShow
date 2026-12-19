@@ -6,35 +6,35 @@ import type { AirQuality, WeatherData, WeatherDay, WeatherHour, WeatherQuarter }
 
 export type WeatherKind = "clear" | "partly" | "cloud" | "fog" | "drizzle" | "rain" | "snow" | "storm";
 
-const WMO: Record<number, [string, WeatherKind]> = {
-  0: ["Clear sky", "clear"],
-  1: ["Mainly clear", "clear"],
-  2: ["Partly cloudy", "partly"],
-  3: ["Overcast", "cloud"],
-  45: ["Fog", "fog"],
-  48: ["Freezing fog", "fog"],
-  51: ["Light drizzle", "drizzle"],
-  53: ["Drizzle", "drizzle"],
-  55: ["Heavy drizzle", "drizzle"],
-  56: ["Freezing drizzle", "drizzle"],
-  57: ["Freezing drizzle", "drizzle"],
-  61: ["Light rain", "rain"],
-  63: ["Rain", "rain"],
-  65: ["Heavy rain", "rain"],
-  66: ["Freezing rain", "rain"],
-  67: ["Freezing rain", "rain"],
-  71: ["Light snow", "snow"],
-  73: ["Snow", "snow"],
-  75: ["Heavy snow", "snow"],
-  77: ["Snow grains", "snow"],
-  80: ["Light showers", "rain"],
-  81: ["Showers", "rain"],
-  82: ["Violent showers", "rain"],
-  85: ["Snow showers", "snow"],
-  86: ["Heavy snow showers", "snow"],
-  95: ["Thunderstorm", "storm"],
-  96: ["Thunderstorm with hail", "storm"],
-  99: ["Thunderstorm with hail", "storm"],
+const WMO: Record<number, [string, WeatherKind, string]> = {
+  0: ["Clear sky", "clear", "clear-{time}"],
+  1: ["Mainly clear", "clear", "clear-{time}"],
+  2: ["Partly cloudy", "partly", "partly-cloudy-{time}"],
+  3: ["Overcast", "cloud", "overcast-{time}"],
+  45: ["Fog", "fog", "fog-{time}"],
+  48: ["Freezing fog", "fog", "fog"],
+  51: ["Light drizzle", "drizzle", "partly-cloudy-{time}-drizzle"],
+  53: ["Drizzle", "drizzle", "drizzle"],
+  55: ["Heavy drizzle", "drizzle", "drizzle"],
+  56: ["Freezing drizzle", "drizzle", "sleet"],
+  57: ["Freezing drizzle", "drizzle", "sleet"],
+  61: ["Light rain", "rain", "rain"],
+  63: ["Rain", "rain", "rain"],
+  65: ["Heavy rain", "rain", "rain"],
+  66: ["Freezing rain", "rain", "sleet"],
+  67: ["Freezing rain", "rain", "sleet"],
+  71: ["Light snow", "snow", "snow"],
+  73: ["Snow", "snow", "snow"],
+  75: ["Heavy snow", "snow", "snow"],
+  77: ["Snow grains", "snow", "snow"],
+  80: ["Light showers", "rain", "partly-cloudy-{time}-rain"],
+  81: ["Showers", "rain", "partly-cloudy-{time}-rain"],
+  82: ["Violent showers", "rain", "rain"],
+  85: ["Snow showers", "snow", "partly-cloudy-{time}-snow"],
+  86: ["Heavy snow showers", "snow", "snow"],
+  95: ["Thunderstorm", "storm", "thunderstorms-{time}-rain"],
+  96: ["Thunderstorm with hail", "storm", "hail"],
+  99: ["Thunderstorm with hail", "storm", "hail"],
 };
 
 /** Precipitation strength 0..1 per WMO code (drives how dense rain or snow looks). */
@@ -46,8 +46,12 @@ const INTENSITY: Record<number, number> = {
   95: 0.8, 96: 0.9, 99: 1,
 };
 
+export function iconName(code: number, isDay = true) {
+  return WMO[code]?.[2].replace("{time}", isDay ? "day" : "night") ?? "not-available";
+}
+
 export function describeWeather(code: number): { label: string; kind: WeatherKind; intensity: number } {
-  const [label, kind] = WMO[code] ?? ["Unknown", "cloud"];
+  const [label, kind] = WMO[code] ?? ["Unknown", "cloud", "not-available"];
   return { label, kind, intensity: INTENSITY[code] ?? 0 };
 }
 

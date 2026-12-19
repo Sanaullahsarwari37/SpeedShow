@@ -184,12 +184,12 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
         onClick={locate}
         disabled={locating}
         aria-label={locating ? "Finding your precise location" : "Use my precise location"}
-        title="Use my precise location (GPS / Wi-Fi)"
+        data-tip="Use my precise location (GPS / Wi-Fi)"
       >
         {locating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Crosshair aria-hidden="true" />}
       </Button>
       {custom ? (
-        <Button variant="surface" size="icon" onClick={() => pick(null)} aria-label="Back to the location from my connection" title="Back to the location from my connection">
+        <Button variant="surface" size="icon" onClick={() => pick(null)} aria-label="Back to the location from my connection" data-tip="Back to the location from my connection">
           <LocateFixed aria-hidden="true" />
         </Button>
       ) : null}

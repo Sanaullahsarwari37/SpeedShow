@@ -34,7 +34,7 @@ export function ReadyFor({ result }: { result: Pick<SpeedMetrics, "download" | "
             style={{ animationDelay: `${0.1 + i * 0.06}s` }}
           >
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={`${a.label}: ${s.label}`}>{a.label}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium" data-tip={`${a.label}: ${s.label}`}>{a.label}</span>
             <span className={cn("grid size-5 shrink-0 place-items-center rounded-full", s.mark)}>
               <s.icon className="size-3" aria-hidden="true" />
               <span className="sr-only">: {s.label}</span>

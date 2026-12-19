@@ -74,7 +74,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             aria-selected={kind === "tabs" ? on : undefined}
             aria-controls={kind === "tabs" ? panelId : undefined}
             aria-label={o.hideLabel === true ? o.label : undefined}
-            title={o.hideLabel ? o.label : undefined}
+            data-tip={o.hideLabel ? o.label : undefined}
             tabIndex={i === tabStop ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}

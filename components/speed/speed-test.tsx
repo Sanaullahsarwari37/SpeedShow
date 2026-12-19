@@ -134,13 +134,15 @@ export function SpeedTest() {
       {/* ───────────── Speed test ───────────── */}
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <Surface as="div" className="rise-in lg:col-span-12">
-          <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-5">
-            <h1 className="text-base font-semibold tracking-tight sm:text-xl"><span className="max-[360px]:sr-only">Internet </span>Speed Test</h1>
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-4 sm:px-7">
+            <h1 className="text-lg font-semibold tracking-tight sm:text-2xl"><span className="max-[360px]:sr-only">Internet </span>Speed Test</h1>
             <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
           </div>
-          <div className="grid items-center gap-5 px-4 pb-6 sm:px-7 md:grid-cols-2 md:gap-8 lg:px-12">
-            <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
-            <div className="min-w-0 space-y-5 md:py-5">
+          <div className="grid items-center md:grid-cols-[0.95fr_1.05fr]">
+            <div className="meter-well grid h-full items-center px-3 py-2 sm:py-4 md:border-r md:border-border">
+              <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+            </div>
+            <div className="min-w-0 space-y-5 p-3 sm:p-6 lg:p-8">
               <SpeedSummary state={state} unit={rateUnit} />
               <LiveChart unit={rateUnit} series={state.series} live={live} />
             </div>

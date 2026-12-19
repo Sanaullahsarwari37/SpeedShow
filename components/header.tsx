@@ -13,8 +13,8 @@ const NAV = [
 
 export function Header() {
   return (
-    <header className="frosted sticky top-0 z-30 border-x-0 border-t-0">
-      <div className="page-width grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-2 sm:h-20 sm:grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr]">
+    <header className="frosted sticky top-2 z-30 mx-auto mt-2 w-[calc(100%-1rem)] max-w-[76rem] overflow-hidden rounded-[var(--radius-panel)] shadow-sm sm:top-3 sm:mt-3">
+      <div className="page-width grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-2 sm:h-17 sm:grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" className="flex w-fit items-center gap-2 rounded-lg" aria-label={siteConfig.name + " home"}>
           <LogoMark id="hdr" className="size-8 sm:size-9" />
           <span className="text-lg font-semibold tracking-tight sm:text-xl">{siteConfig.name}</span>

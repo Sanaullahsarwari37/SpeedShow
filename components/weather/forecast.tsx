@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, Clock3, Droplet, Thermometer, Umbrella, Wind } from "lucide-react";
+import { CalendarDays, Clock3, Droplet, Snowflake, Thermometer, Umbrella, Wind } from "lucide-react";
 
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Surface, SurfaceHeader } from "@/components/ui/surface";
@@ -33,7 +33,12 @@ const TABS: SegmentOption<Tab>[] = [
   { value: "wind", label: "Wind", icon: Wind, hideLabel: "mobile" },
 ];
 
-const COL = 58; // px per hour
+function PrecipIcon({ code }: { code: number }) {
+  const Icon = describeWeather(code).kind === "snow" ? Snowflake : Droplet;
+  return <Icon className="size-3" aria-hidden="true" />;
+}
+
+const COL = 64; // px per hour
 const CH = 112; // chart height
 const TOP = 26; // room for value labels
 const BASE = CH - 6;
@@ -187,14 +192,18 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
           </svg>
           <ol className="relative flex">
             {hours.map((h, i) => (
-              <li key={h.time} title={h.label ?? describeWeather(h.code).label} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
-                <WeatherIcon code={h.code} isDay={h.isDay} className="-my-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
+              <li key={h.time} className="flex shrink-0 snap-start flex-col items-center gap-1 pt-1.5 pb-1" style={{ width: COL }}>
+                <button type="button" data-tip-toggle="" className="rounded-xl hover:bg-accent focus-visible:bg-accent"
+                  aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
+                  data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), h.precipProb + "% precipitation", Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
+                  <WeatherIcon code={h.code} isDay={h.isDay} className="size-12 drop-shadow-sm" />
+                </button>
                 <span className={cn("text-[0.7rem] tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
                 </span>
                 {tab !== "precip" ? (
                   <span className={cn("flex h-3.5 items-center gap-0.5 text-[0.68rem] tabular-nums", h.precipProb >= 20 ? "text-sky-600 dark:text-sky-300" : "text-transparent")}>
-                    <Droplet className="size-2.5" aria-hidden="true" />
+                    <PrecipIcon code={h.code} />
                     {Math.round(h.precipProb)}%
                   </span>
                 ) : null}
@@ -246,6 +255,7 @@ export function DailyForecast({
               type="button"
               aria-pressed={selected === i}
               aria-label={`${dayName(d.date, i === 0 && current != null)}${", " + (d.label ?? describeWeather(d.code).label)}: low ${units.t(d.min)}, high ${units.t(d.max)}, ${Math.round(d.precipProb)}% chance of precipitation${d.gustMax != null && d.gustMax >= 50 ? `, gusts up to ${Math.round(units.windValue(d.gustMax))} ${units.windUnit}` : ""}. Show hourly forecast.`}
+              data-tip={describeWeather(d.code).label}
               onClick={() => onSelect(i)}
               className={cn(
                 "grid w-full grid-cols-[3rem_2rem_2.75rem_2.1rem_1fr_2.1rem] min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-start text-sm transition-colors sm:gap-2.5",
@@ -255,7 +265,7 @@ export function DailyForecast({
               <span className="font-medium">{dayName(d.date, i === 0 && current != null)}</span>
               <WeatherIcon code={d.code} className="-m-1 size-10 drop-shadow-[0_1px_1.5px_rgba(15,23,42,0.28)]" />
               <span className={cn("flex items-center gap-0.5 text-[0.7rem] tabular-nums", d.precipProb >= 20 ? "text-sky-600 dark:text-sky-200" : "text-transparent")}>
-                <Droplet className="size-3" aria-hidden="true" />
+                <PrecipIcon code={d.code} />
                 {Math.round(d.precipProb)}%
               </span>
               <span className="text-end text-muted-foreground tabular-nums">{units.t(d.min)}</span>

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { Hint } from "@/components/ui/tooltip";
 import { Timer } from "lucide-react";
 
 import { Chip, LiveDot } from "@/components/ui/primitives";
@@ -77,22 +78,30 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
   );
 });
 
+const HELP = {
+  download: "How fast you receive data. The result averages the transfer after the first second.",
+  upload: "How fast you send data. Only uploads confirmed by the test server count.",
+  ping: "Median round-trip delay to the test server while the connection is idle.",
+  jitter: "Average change between consecutive ping readings. Lower values mean more consistent timing.",
+};
+
 export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+    <dl className="grid grid-cols-2 gap-2 sm:gap-3">
       {(["download", "upload", "ping", "jitter"] as const).map((key) => {
         const metric = METRICS[key];
         const active = state.phase === (key === "ping" ? "latency" : key);
         const speed = key === "download" || key === "upload";
         const value = active && speed ? state.live : state[key === "ping" ? "latency" : key];
         return (
-          <div key={key}>
-            <dt className={LABEL}>
+          <div key={key} className="inset-glass px-2.5 py-2 sm:px-4 sm:py-3">
+            <dt className={cn(LABEL, "gap-1 max-[380px]:gap-0.5")}>
               <metric.icon className={cn("size-4", metric.text)} aria-hidden="true" />
               {metric.label}
-              {active && <LiveDot className={metric.text} />}
+              <Hint label={metric.label} text={HELP[key]} />
+              {active && <LiveDot className={cn(metric.text, "max-sm:hidden")} />}
             </dt>
-            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
+            <dd className="mt-1 text-base font-semibold tracking-tight tabular-nums sm:text-2xl">
               {value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
             </dd>
           </div>

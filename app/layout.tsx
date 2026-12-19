@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 
 import { LiquidBackground } from "@/components/liquid-background";
+import { TooltipLayer } from "@/components/ui/tooltip";
 import { Providers } from "@/components/providers";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { siteConfig } from "@/lib/site";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <LiquidBackground />
           <ScrollReveal />
+          <TooltipLayer />
           {children}
         </Providers>
       </body>

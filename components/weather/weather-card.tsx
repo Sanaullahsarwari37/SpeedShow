@@ -59,7 +59,7 @@ function Nowcast({ quarters }: { quarters: WeatherData["nowcast"] }) {
         {quarters.map((q) => (
           <span
             key={q.time}
-            title={`${clock(q.time)}: ${q.precip.toFixed(1)} mm`}
+            data-tip={`${clock(q.time)}: ${q.precip.toFixed(1)} mm`}
             className="grow-y flex-1 rounded-sm bg-sky-200"
             style={{ height: `${q.precip > 0.05 ? Math.max(18, (q.precip / scale) * 100) : 6}%`, opacity: q.precip > 0.05 ? 0.9 : 0.25 }}
           />
@@ -138,7 +138,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
     <div className="lazy-section">
       <SectionIntro
         id="weather-title"
-        title="Weather"
+        title="Local weather"
         actionsClassName="flex-wrap justify-between sm:flex-nowrap lg:w-[32rem]"
         actions={
           <>
@@ -179,27 +179,27 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
           <div data-reveal="stagger" className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Now: the one card with the live sky */}
             <div
-              className="relative isolate flex min-h-[26rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-5 lg:row-span-2"
+              className="sky-panel relative isolate flex min-h-[26rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
               <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
-              <p className="relative z-10 flex items-center gap-1.5 text-sm font-medium text-white/90">
+              <p className="relative z-10 flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
                 {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
-                <span className="min-w-0 truncate" title={placeLabel}>{placeLabel}</span>
+                <span className="min-w-0 truncate" data-tip={placeLabel}>{placeLabel}</span>
                 {!custom && <Chip tone="sky" className="ms-1">Approximate</Chip>}
               </p>
-              <div className="relative z-10 mt-4">
+              <div className="relative z-10 mt-1">
                 <p className="mb-2 text-xs font-medium text-white/90">
                   {data.stale || isError ? "Last forecast" : "Local conditions"} · {formatClock(isoMinutes(c.time))}
                 </p>
-                <div className="mt-6 flex items-center gap-2">
-                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-ml-2 size-16 drop-shadow-lg sm:size-20" />
+                <div className="mt-5 flex items-center gap-3">
+                  <WeatherIcon code={c.code} isDay={s.isUp} animated className="-ml-3 size-24 drop-shadow-xl sm:size-28" />
                   <div>
                     <h3 className="text-xl font-semibold tracking-tight">{c.label ?? desc.label}</h3>
                     <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
                   </div>
                 </div>
-                <div className="mt-5 flex items-baseline gap-1 text-6xl font-light tracking-tight tabular-nums sm:text-7xl">
+                <div className="mt-2 flex items-baseline gap-1 text-6xl font-light tracking-tight tabular-nums sm:text-7xl">
                   {t(c.temp)}<span className="text-2xl">{units.toUpperCase()}</span>
                 </div>
                 {s.today && !data.stale && !isError && (
@@ -221,17 +221,17 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                 <Nowcast quarters={data.nowcast ?? []} />
               </div>
               <div className="h-5" />
-              <LocalClock tz={data.timezone} className="tile relative z-10 mt-auto px-4 py-3" />
+              <LocalClock tz={data.timezone} className="tile relative z-10 mt-auto backdrop-blur-md px-4 py-3" />
             </div>
 
-            <div className="lg:col-span-7">
-              <HourlyForecast hours={dayHours} isToday={upcoming && !data.stale && !isError && dayHours[0]?.time.slice(0, 13) === c.time.slice(0, 13)} title={upcoming ? "Next 24 hours" : dayTitle(date ?? undefined)} units={fmt} />
-            </div>
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-6">
               <Instruments data={data} t={t} wind={wind} />
             </div>
+            <div className="lg:col-span-12">
+              <HourlyForecast hours={dayHours} isToday={upcoming && !data.stale && !isError && dayHours[0]?.time.slice(0, 13) === c.time.slice(0, 13)} title={upcoming ? "Next 24 hours" : dayTitle(date ?? undefined)} units={fmt} />
+            </div>
           </div>
-          <details className="mt-4">
+          <details className="glass mt-4 rounded-[var(--radius-panel)] p-3 sm:px-5">
             <summary className="w-fit cursor-pointer rounded-lg py-2 text-sm font-medium text-primary">
               {data.daily.length ? data.daily.length + "-day forecast · " : ""}Sun &amp; moon
             </summary>

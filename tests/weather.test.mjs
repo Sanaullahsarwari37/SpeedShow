@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
+import { iconName, AQI_BANDS, UV_BANDS, bandIndex, rangePercent, forecastWindow, normalizeWeather, precipOutlook } from "../lib/weather.ts";
 
 const today = "2026-12-19";
 const at = (time) => ({ time: today + "T" + time });
@@ -59,4 +60,25 @@ test("an incomplete day cannot produce a zero-degree low or high", () => {
   const daily = { time: [today], weather_code: [3], temperature_2m_min: [null], temperature_2m_max: [10] };
   const data = normalizeWeather({ timezone: "UTC", current, daily }, 0, 0);
   assert.deepEqual(data.daily, []);
+});
+
+test("snow, freezing precipitation, showers and hail select distinct weather artwork", () => {
+  for (const code of [71, 73, 75, 77, 86]) assert.equal(iconName(code), "snow");
+  assert.equal(iconName(85, false), "partly-cloudy-night-snow");
+  assert.equal(iconName(66), "sleet");
+  assert.equal(iconName(99), "hail");
+  assert.equal(iconName(95), "thunderstorms-day-rain");
+  assert.equal(iconName(-1), "not-available");
+});
+
+test("every supported weather code has daytime, nighttime and reduced-motion artwork", () => {
+  for (const code of [0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99]) {
+    for (const day of [true, false]) {
+      const name = iconName(code, day);
+      assert.notEqual(name, "not-available");
+      for (const dir of ["", "static/"]) {
+        assert.ok(existsSync(new URL("../public/weather-icons/" + dir + name + ".svg", import.meta.url)), name);
+      }
+    }
+  }
 });
