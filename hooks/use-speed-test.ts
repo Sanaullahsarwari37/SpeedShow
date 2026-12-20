@@ -72,8 +72,8 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
             if (ctrl.signal.aborted) return;
             if (u.bytes > 0 || u.download) gotData = true;
             const phase = u.phase;
-            const point = phase === "download" || phase === "upload" ? { phase, elapsedMs: u.elapsedMs, mbps: u.live } as const : null;
-            setState((s) => ({ ...s, ...u, series: point ? [...s.series, point] : [] }));
+            const point = phase === "download" || (phase === "upload" && u.upload != null) ? { phase, elapsedMs: u.elapsedMs, mbps: u.live } as const : null;
+            setState((s) => ({ ...s, ...u, series: point ? [...s.series, point] : s.series }));
           },
         });
       let r: RunResult;
@@ -92,14 +92,16 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
       cbRef.current.onComplete?.(result);
     } catch (e) {
       if (ctrl.signal.aborted || isAbort(e)) return;
-      setState((s) => ({
-        ...s,
-        phase: "error",
-        liveLoaded: null,
-        [s.phase === "upload" ? "upload" : "download"]: null,
-        running: false,
-        error: e instanceof Error ? e.message : "The speed test failed. Test again.",
-      }));
+      setState((s) => {
+        // Only the upload failed. Keep measured results without publishing a complete test.
+        if (s.phase === "upload" && s.download != null) {
+          return { ...s, phase: "partial", running: false, upload: null, live: s.download, liveLoaded: null };
+        }
+        return {
+          ...s, phase: "error", running: false, liveLoaded: null, download: null,
+          error: e instanceof Error ? e.message : "The speed test failed. Test again.",
+        };
+      });
     } finally {
       if (ctrlRef.current === ctrl) ctrlRef.current = null;
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TransferEstimate } from "../lib/transfer.ts";
+import { StabilityWindow, TransferEstimate } from "../lib/transfer.ts";
 import { formatMs, speedLabel } from "../lib/format.ts";
 import { bufferbloatGrade, rateConnection } from "../lib/rating.ts";
 
@@ -36,4 +36,19 @@ test("latency grades and warnings include upload congestion", () => {
   assert.equal(bufferbloatGrade(8, 38).grade, "B");
   const rating = rateConnection({ download: 100, latency: 8, loadedDown: 9, loadedUp: 230 });
   assert.match(rating.blurb, /lag/);
+});
+
+test("a delayed timer, missing sample or speed change cannot end a test early", () => {
+  const window = new StabilityWindow();
+  const sample = (t, rate = 10) => window.sample(t, rate, 1000, 0.02, 500);
+  assert.equal(sample(0), false);
+  assert.equal(sample(2000), false);
+  assert.equal(sample(2500), false);
+  assert.equal(sample(3000), true);
+  assert.equal(sample(3200, null), false);
+  assert.equal(sample(3500), false);
+  assert.equal(sample(4000, 12), false);
+  assert.equal(sample(4500), false);
+  assert.equal(sample(5000), false);
+  assert.equal(sample(5500), true);
 });

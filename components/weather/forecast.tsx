@@ -44,7 +44,7 @@ function Crystal({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
   );
 }
 
-function SnowSky({ isDay, id }: { isDay: boolean; id: string }) {
+function SnowSky({ isDay, id }: { isDay: boolean | null; id: string }) {
   return (
     <svg viewBox="0 0 56 56" className="size-12 sm:size-14" fill="none" aria-hidden="true">
       <defs>
@@ -54,7 +54,7 @@ function SnowSky({ isDay, id }: { isDay: boolean; id: string }) {
           <stop offset="1" stopColor="#465571" />
         </linearGradient>
       </defs>
-      {isDay ? (
+      {isDay == null ? null : isDay ? (
         <g fill="#ffbc21" stroke="#ffbc21" strokeWidth="2.6" strokeLinecap="round">
           <circle cx="15" cy="16" r="8" />
           <path d="M15 3v2M5.8 6.8l1.5 1.5M2 16h2M24 7l-1.5 1.5" />
@@ -76,11 +76,11 @@ function SnowSky({ isDay, id }: { isDay: boolean; id: string }) {
 }
 
 /** Large solid marks stay legible at the compact hourly and daily sizes. */
-function ForecastSymbol({ code, isDay = true }: { code: number; isDay?: boolean }) {
+function ForecastSymbol({ code, chance, isDay = true }: { code: number; chance: number | null; isDay?: boolean }) {
   const cloud = useSvgId("forecast-cloud");
   const type = precipitationType(code);
   if (!type) return <WeatherIcon code={code} isDay={isDay} className="size-14 drop-shadow-[0_1px_2px_#173a6866] dark:drop-shadow-sm" />;
-  if (type === "Snow") return <SnowSky isDay={isDay} id={cloud} />;
+  if (type === "Snow") return <SnowSky isDay={chance === 100 ? null : isDay} id={cloud} />;
   return (
     <span className="flex h-14 flex-col items-center justify-center" aria-hidden="true">
       <svg viewBox="0 0 48 42" className="h-10 w-12 overflow-visible drop-shadow-[0_1px_1px_#16356525]" fill="none">
@@ -279,7 +279,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
                 <button type="button" data-tip-toggle="" className="grid size-14 place-items-center rounded-xl hover:bg-accent focus-visible:bg-accent"
                   aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
                   data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
-                  <ForecastSymbol code={h.code} isDay={h.isDay} />
+                  <ForecastSymbol code={h.code} chance={h.precipProb} isDay={h.isDay} />
                 </button>
                 <span className={cn("text-xs tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
                   {isToday && i === 0 ? "Now" : hourLabel(h.time)}
@@ -332,7 +332,7 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
                 className={cn("flex h-full w-full flex-col items-center rounded-[var(--radius-tile)] border py-2 text-sm tabular-nums transition-colors",
                   active ? "border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
                 <span className="text-xs font-semibold">{isToday ? "Today" : shortDay.format(new Date(d.date + "T12:00Z"))}</span>
-                <span className="grid size-14 place-items-center"><ForecastSymbol code={d.code} /></span>
+                <span className="grid size-14 place-items-center"><ForecastSymbol code={d.code} chance={chance} /></span>
                 <span className="flex gap-1.5 font-semibold text-foreground">
                   {units.t(d.max)} <span className="font-normal text-muted-foreground">{units.t(d.min)}</span>
                 </span>

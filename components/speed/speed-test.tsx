@@ -143,6 +143,7 @@ export function SpeedTest() {
           <Surface as="div" className="rise-in">
             <div className="meter-well grid h-full items-center px-3 py-3 sm:py-6">
               <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+              {state.error && <p role="alert" className="mx-auto max-w-sm px-3 text-center text-sm text-muted-foreground">{state.error}</p>}
             </div>
           </Surface>
           <div className="grid min-w-0 gap-4 sm:gap-5">
@@ -153,17 +154,9 @@ export function SpeedTest() {
           </div>
         </div>
         <Surface as="div" className="lg:col-span-12">
-          <div className="flex flex-col items-center px-4">
-            {phase === "error" ? (
-              <div role="alert" className="flex max-w-md items-start gap-2 rounded-[var(--radius-tile)] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
-                <X className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                <p>{state.error}</p>
-              </div>
-            ) : null}
-          </div>
           {/* Screen readers hear each stage once and the final result, not every live figure. */}
           <p className="sr-only" aria-live="polite">
-            {phase === "done" && result
+            {phase === "partial" ? "Download measured. Upload unavailable. Select Test again to retry." : phase === "done" && result
               ? `Test complete. Download ${speedLabel(result.download, rateUnit)}, upload ${speedLabel(result.upload, rateUnit)}, ping ${formatMs(result.latency)} milliseconds.`
               : running
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]

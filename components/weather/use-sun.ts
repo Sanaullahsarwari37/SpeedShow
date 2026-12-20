@@ -63,7 +63,7 @@ export function useSunState(data: WeatherData | undefined) {
     const moon = moonPhase(at);
     // The moon from its real position: rise / set are horizon crossings of its computed altitude.
     const { latitude: lat, longitude: lon } = data;
-    const midnight = at - minutes * 60_000;
+    const midnight = Math.floor(at / 60_000) * 60_000 - minutes * 60_000;
     const moonUp = (t: number) => moonAltitude(t, lat, lon) > MOON_HORIZON;
     /** First horizon crossing from `from` stepping by `step` ms (sign gives direction), refined to the minute. */
     const crossing = (from: number, step: number, limit: number) => {
@@ -103,6 +103,7 @@ export function useSunState(data: WeatherData | undefined) {
     const tSet = isoMinutes(tomorrow?.sunset);
     return {
       part,
+      cloudCover: data.current.cloudCover,
       sun,
       night,
       rise,

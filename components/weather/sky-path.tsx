@@ -12,9 +12,8 @@ import { formatClock } from "@/lib/format";
  */
 
 const W = 360;
-const H = 190;
-const HY = 120; // horizon
-const GROUND = H - 20; // bottom of the below-horizon area, above the time axis
+const H = 154;
+const HY = 106; // horizon
 const DAY = 1440;
 const STEP = 10; // minutes per sample
 
@@ -74,16 +73,6 @@ function altitudeLabel(body: "Sun" | "Moon", alt: number) {
   return `${body} ${d}° below`;
 }
 
-/** Times (minutes) where a sampled altitude curve crosses the horizon going up / down. */
-function crossings(alts: number[]) {
-  const out: { t: number; up: boolean }[] = [];
-  for (let i = 1; i < alts.length; i++) {
-    const [a, b] = [alts[i - 1], alts[i]];
-    if (a < 0 !== b < 0) out.push({ t: (i - 1 + a / (a - b)) * STEP, up: b > a });
-  }
-  return out;
-}
-
 export function SkyPath({ s }: { s: SunState }) {
   const id = useSvgId("sky");
   const at = (t: number) => s.midnight + t * 60_000;
@@ -99,29 +88,36 @@ export function SkyPath({ s }: { s: SunState }) {
   // One scale for both bodies (true proportions), squeezed below the horizon only if it would not fit.
   const high = Math.max(20, ...sunAlts, ...moonAlts);
   const low = Math.min(...sunAlts, ...moonAlts);
-  const up = (HY - 26) / high;
-  const down = Math.min(up, (GROUND - HY - 6) / Math.max(1, -low));
+  const up = (HY - 14) / high;
+  const down = Math.min(up, (H - HY - 6) / Math.max(1, -low));
   const x = (t: number) => (t / DAY) * W;
   const y = (a: number) => (a >= 0 ? HY - a * up : HY - a * down);
   const line = (alts: number[]) => samples.map((t, i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(alts[i]).toFixed(1)}`).join("");
   const sunLine = line(sunAlts);
   const moonLine = line(moonAlts);
 
-  const sx = x(now);
+  const sx = Math.min(W - 6, Math.max(6, x(now)));
   const sy = y(sunNow);
   const my = y(moonNow);
   // Keep the moon's disc whole at the very start or end of the day.
-  const mx = Math.min(W - 10, Math.max(10, sx));
-  const [zenith, horizon] = skyAt(sunNow);
-  const stars = clamp01((-sunNow - 6) / 10);
+  const mx = Math.min(W - 8, Math.max(8, sx));
+  const [top, base] = skyAt(sunNow);
+  const cover = clamp01(s.cloudCover / 100);
+  const zenith = lerp(top, sunNow < -6 ? "#141c2c" : "#54657b", cover * 0.85);
+  const horizon = lerp(base, sunNow < -6 ? "#37445a" : "#b7c5d2", cover * 0.85);
+  const stars = clamp01((-sunNow - 6) / 10) * (1 - cover);
   const warm = sunNow > -10 && sunNow < 12 ? 1 - Math.abs(sunNow - 1) / 11 : 0;
   const lowSun = clamp01(sunNow / 12); // 0 on the horizon → 1 from ~12° up
-  const moonCross = crossings(moonAlts);
-  const sunCross = crossings(sunAlts);
-  const halo = { fill: "#fff", stroke: "#000", strokeOpacity: 0.4, strokeWidth: 2.5, paintOrder: "stroke" } as const;
-
   return (
-    <figure>
+    <figure className="mx-auto w-full max-w-[35rem]">
+      <figcaption className="mb-3 flex flex-wrap justify-between gap-2 text-xs font-medium tabular-nums">
+        <span className="inline-flex items-center gap-2">
+          <span className="h-0.5 w-4 rounded-full bg-amber-400" />{altitudeLabel("Sun", sunNow)}
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-4 border-t-2 border-dotted border-slate-400" />{altitudeLabel("Moon", moonNow)}
+        </span>
+      </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
@@ -164,13 +160,13 @@ export function SkyPath({ s }: { s: SunState }) {
             <stop offset="1" stopColor="#e0e7ff" stopOpacity="0" />
           </radialGradient>
           <clipPath id={`${id}frame`}>
-            <rect x="0" y="0" width={W} height={GROUND} rx="12" />
+            <rect x="0" y="0" width={W} height={H} rx="12" />
           </clipPath>
           <clipPath id={`${id}above`}>
             <rect x="0" y="0" width={W} height={HY} />
           </clipPath>
           <clipPath id={`${id}below`}>
-            <rect x="0" y={HY} width={W} height={GROUND - HY} />
+            <rect x="0" y={HY} width={W} height={H - HY} />
           </clipPath>
           <clipPath id={`${id}past`}>
             <rect x="0" y="0" width={sx} height={H} />
@@ -193,20 +189,25 @@ export function SkyPath({ s }: { s: SunState }) {
           {/* Warm light on the horizon around a low sun */}
           {warm > 0 ? <ellipse cx={sx} cy={HY} rx="120" ry="40" fill={`url(#${id}warm)`} opacity={warm} /> : null}
 
+          {cover > 0.05 && (
+            <image href={cover > 0.75 ? "/overcast.jpg" : "/cumulus.jpg"} width={W} height={HY}
+              preserveAspectRatio="xMidYMid slice" opacity={cover * (sunNow > 0 ? 0.6 : 0.16)} />
+          )}
+
           {/* Daylight under today's arc */}
           <path d={`${sunLine}L${W} ${HY}L0 ${HY}Z`} fill={`url(#${id}day)`} clipPath={`url(#${id}above)`} />
 
           {/* Paths in the sky: travelled part solid, the rest fainter */}
           <g clipPath={`url(#${id}above)`} fill="none" strokeLinecap="round">
             <path d={moonLine} stroke="#dbe2f0" strokeWidth="1.6" strokeDasharray="0.1 4.2" clipPath={`url(#${id}past)`} />
-            <path d={moonLine} stroke="#dbe2f0" strokeOpacity="0.45" strokeWidth="1.6" strokeDasharray="0.1 4.2" clipPath={`url(#${id}future)`} />
-            <path d={sunLine} stroke="#fcc419" strokeWidth="2.4" clipPath={`url(#${id}past)`} />
+            <path d={moonLine} stroke="#dbe2f0" strokeOpacity="0.7" strokeWidth="1.6" strokeDasharray="0.1 4.2" clipPath={`url(#${id}future)`} />
+            <path d={sunLine} stroke="#fcc419" strokeWidth="1.7" clipPath={`url(#${id}past)`} />
             <path d={sunLine} stroke="#fcc419" strokeOpacity="0.5" strokeWidth="1.6" strokeDasharray="3 4" clipPath={`url(#${id}future)`} />
           </g>
 
           {/* Land: a hazy ridge on the horizon, then the ground */}
           <path d={RIDGE} fill={lerp(horizon, "#0b0f16", 0.6)} />
-          <rect x="0" y={HY} width={W} height={GROUND - HY} fill={`url(#${id}gnd)`} />
+          <rect x="0" y={HY} width={W} height={H - HY} fill={`url(#${id}gnd)`} />
           <line x1="0" x2={W} y1={HY} y2={HY} stroke="#fff" strokeOpacity="0.22" />
 
           {/* Below the horizon: where each body is while it is down */}
@@ -215,33 +216,14 @@ export function SkyPath({ s }: { s: SunState }) {
             <path d={moonLine} stroke="#94a3b8" strokeOpacity="0.4" strokeWidth="1.3" strokeDasharray="0.1 4.2" />
           </g>
 
-          {/* Sunrise / sunset on the horizon, labelled in the sky */}
-          {sunCross.map(({ t, up: rising }) => (
-            <g key={`s${t}`}>
-              <circle cx={x(t)} cy={HY} r="2.8" fill="#0d1118" stroke="#fcc419" strokeWidth="1.2" />
-              <text x={x(t) + (rising ? -6 : 6)} y={HY - 7} textAnchor={rising ? "end" : "start"} fontSize="10" fontWeight="600" {...halo}>
-                {formatClock(Math.round(t))}
-              </text>
-            </g>
-          ))}
-          {/* Moonrise / moonset, labelled under the horizon */}
-          {moonCross.map(({ t, up: rising }) => (
-            <g key={`m${t}`}>
-              <circle cx={x(t)} cy={HY} r="2.4" fill="#0d1118" stroke="#dbe2f0" strokeWidth="1" />
-              <text x={x(t)} y={HY + 13} textAnchor={x(t) < 30 ? "start" : x(t) > W - 30 ? "end" : "middle"} fontSize="9" fill="#dbe2f0" fillOpacity="0.85">
-                {rising ? "↑" : "↓"} {formatClock(Math.round(t))}
-              </text>
-            </g>
-          ))}
-
           {/* Now */}
-          <line x1={sx} x2={sx} y1="0" y2={GROUND} stroke="#fff" strokeOpacity="0.16" strokeDasharray="2 3" />
+          <line x1={sx} x2={sx} y1="0" y2={H} stroke="#fff" strokeOpacity="0.16" strokeDasharray="2 3" />
 
           {/* The moon at its real phase */}
           {moonNow > -0.5 ? (
             <g>
-              <circle cx={mx} cy={my} r="20" fill={`url(#${id}moonglow)`} />
-              <MoonGlyph fraction={s.moon.fraction} x={mx - 9} y={my - 9} width="18" height="18" />
+              <circle cx={mx} cy={my} r="20" opacity={1 - cover * 0.8} fill={`url(#${id}moonglow)`} />
+              <MoonGlyph fraction={s.moon.fraction} x={mx - 7} y={my - 7} width="14" height="14" />
             </g>
           ) : (
             <circle cx={mx} cy={my} r="3.5" fill="#cbd5e1" fillOpacity="0.25" stroke="#cbd5e1" strokeOpacity="0.6" strokeWidth="1" />
@@ -250,39 +232,20 @@ export function SkyPath({ s }: { s: SunState }) {
           {/* The sun */}
           {sunNow > -0.5 ? (
             <g>
-              <circle cx={sx} cy={sy} r="34" fill={`url(#${id}bloom)`} />
-              <circle cx={sx} cy={sy} r="7" fill={`url(#${id}disc)`} />
+              <circle cx={sx} cy={sy} r="21" opacity={1 - cover * 0.85} fill={`url(#${id}bloom)`} />
+              <circle cx={sx} cy={sy} r="5" opacity={1 - cover * 0.55} fill={`url(#${id}disc)`} />
             </g>
           ) : (
             <circle cx={sx} cy={sy} r="4.5" fill="#fbbf24" fillOpacity="0.3" stroke="#fbbf24" strokeOpacity="0.75" strokeWidth="1.2" />
           )}
 
-          {/* Live readout */}
-          <circle cx="13" cy="13.5" r="3" fill="#fcc419" />
-          <text x="20" y="17" fontSize="10" fontWeight="600" {...halo}>
-            {altitudeLabel("Sun", sunNow)}
-          </text>
-          <text x={W - 10} y="17" textAnchor="end" fontSize="10" fontWeight="600" {...halo}>
-            {altitudeLabel("Moon", moonNow)}
-          </text>
         </g>
-
-        {/* Time axis */}
-        {[0, 360, 720, 1080, 1440].map((t) => (
-          <text key={t} x={Math.min(W - 2, Math.max(2, x(t)))} y={H - 4} textAnchor={t === 0 ? "start" : t === 1440 ? "end" : "middle"} fontSize="9" fill="currentColor" fillOpacity="0.6">
-            {formatClock(t % DAY, { minute: undefined })}
-          </text>
-        ))}
       </svg>
-      <figcaption className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-amber-400" /> Sun
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="w-4 border-t-2 border-dotted border-slate-400" /> Moon
-        </span>
-        <span>Solid: so far today · faded: still to come</span>
-      </figcaption>
+      <div className="mt-2 flex justify-between text-[0.6875rem] text-muted-foreground tabular-nums">
+        {[0, 360, 720, 1080, 1440].map((t) => (
+          <span key={t}>{formatClock(t % DAY, { minute: undefined })}</span>
+        ))}
+      </div>
     </figure>
   );
 }

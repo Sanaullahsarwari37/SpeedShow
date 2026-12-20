@@ -91,16 +91,17 @@ export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit
         const metric = METRICS[key];
         const active = state.phase === (key === "ping" ? "latency" : key);
         const speed = key === "download" || key === "upload";
-        const value = active && speed ? state.live : state[key === "ping" ? "latency" : key];
+        const unavailable = state.phase === "partial" && key === "upload";
+        const value = active && key === "download" ? state.live : state[key === "ping" ? "latency" : key];
         return (
           <div key={key} className="glass rounded-[var(--radius-panel)] px-2 py-2.5 sm:px-4 sm:py-4">
             <dt className={cn(LABEL, "gap-1 max-[380px]:gap-0.5")}>
               <metric.icon className={cn("size-4 shrink-0 sm:size-5", metric.text)} aria-hidden="true" />
               {metric.label}
-              <Hint label={metric.label} text={HELP[key]} />
+              <Hint label={metric.label} text={unavailable ? "The server did not confirm an upload speed. Select Test again to retry." : HELP[key]} />
             </dt>
             <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl lg:text-3xl">
-              {value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
+              {unavailable ? <span className="text-sm font-medium text-muted-foreground">Unavailable</span> : value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
             </dd>
           </div>
         );

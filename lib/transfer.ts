@@ -28,3 +28,21 @@ export class TransferEstimate {
     return throughput(transferred - this.baseline.bytes, ms - this.baseline.ms);
   }
 }
+
+/** Require continuous samples. A suspended browser tab cannot establish stability. */
+export class StabilityWindow {
+  private samples: { time: number; rate: number }[] = [];
+
+  sample(time: number, rate: number | null, duration: number, tolerance: number, maxGap: number) {
+    const last = this.samples.at(-1);
+    if (last && (time <= last.time || time - last.time > maxGap)) this.samples = [];
+    if (rate == null || !Number.isFinite(rate) || rate <= 0) {
+      this.samples = [];
+      return false;
+    }
+    this.samples.push({ time, rate });
+    const cutoff = time - duration;
+    while (this.samples.length > 1 && this.samples[1].time <= cutoff) this.samples.shift();
+    return this.samples[0].time <= cutoff && this.samples.every((s) => Math.abs(s.rate - rate) <= rate * tolerance);
+  }
+}

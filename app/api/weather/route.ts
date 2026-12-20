@@ -32,11 +32,16 @@ export async function GET(req: Request): Promise<Response> {
   // Always fetched live. A server-side data cache serves an expired copy to the next
   // visitor while it refreshes, which can show a forecast that is hours old as "now".
   const [forecast, air] = await Promise.all([
-    withRetry(() => getJson(buildForecastUrl(lat, lon, key), { timeoutMs: 6000 })),
+    withRetry(async () => {
+      const raw = await getJson(buildForecastUrl(lat, lon, key), { timeoutMs: 6000 });
+      const parsed = normalizeWeather(raw, lat, lon);
+      return parsed && usableForecast(parsed, lastGood.get(cacheKey)) ? parsed : null;
+    }),
     getJson(buildAirUrl(lat, lon, key), { timeoutMs: 3000 }),
   ]);
 
-  const data = forecast ? normalizeWeather(forecast, lat, lon, parseAir(air)) : null;
+  // Another request for this location may have finished while air quality was loading.
+  const data = forecast && { ...forecast, air: parseAir(air) };
   const fallback = lastGood.get(cacheKey);
   if (data && usableForecast(data, fallback)) {
     lastGood.set(cacheKey, data);

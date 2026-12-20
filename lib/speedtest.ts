@@ -1,8 +1,8 @@
-import { throughput, TransferEstimate } from "@/lib/transfer";
+import { StabilityWindow, throughput, TransferEstimate } from "@/lib/transfer";
 import { coloName } from "@/lib/colos";
 import type { SpeedMetrics } from "@/lib/types";
 
-export type Phase = "idle" | "download" | "latency" | "upload" | "done" | "error";
+export type Phase = "idle" | "download" | "latency" | "upload" | "done" | "partial" | "error";
 
 /** Running phases in the order they happen. */
 export const PHASE_ORDER = ["latency", "download", "upload"] as const;
@@ -164,15 +164,9 @@ class Meter {
     if (this.marks.length > 200) this.marks.splice(0, this.marks.length - 200);
     return mbps;
   }
-  /** Estimate after each tick, to tell when the result has stopped moving. */
-  private readonly estimates: { t: number; v: number }[] = [];
-  /** Record the current estimate; true once it has stayed within the tolerance of itself for `stableMs`. */
-  settle(v: number | null): boolean {
-    if (v == null || v <= 0) return false;
-    const t = this.elapsed();
-    this.estimates.push({ t, v });
-    if (this.estimates[0].t > t - CFG.stableMs) return false; // not enough history yet
-    return this.estimates.filter((e) => e.t >= t - CFG.stableMs).every((e) => Math.abs(e.v - v) <= v * CFG.stableTolerance);
+  private readonly stability = new StabilityWindow();
+  settle(rate: number | null) {
+    return this.stability.sample(this.elapsed(), rate, CFG.stableMs, CFG.stableTolerance, CFG.tickMs * 5);
   }
 }
 
@@ -245,6 +239,8 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
 
   /* ---------------- 2 & 3. Download, then upload ---------------- */
   async function stage(dir: "download" | "upload"): Promise<void> {
+    // Prepare the payload before starting the upload clock.
+    const body = dir === "upload" ? uploadBlob() : null;
     const meter = new Meter();
     if (dir === "download") downMeter = meter;
     else upMeter = meter;
@@ -279,7 +275,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
 
     const upload = async () => {
       // Start small so even a slow line completes several requests within the stage.
-      let size = 32_000;
+      let size = 16_000;
       while (!ctl.signal.aborted) {
         const started = performance.now();
         const ok = await new Promise<boolean>((resolve) => {
@@ -292,6 +288,9 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
             resolve(v);
           };
           xhr.open("POST", `${BASE}/__up?r=${nonce()}`);
+          // Leave time for another attempt before the stage stall deadline.
+          xhr.timeout = CFG.stallMs - 1500;
+          xhr.ontimeout = () => done(false);
           xhr.upload.onprogress = (e) => {
             meter.add(e.loaded - sent);
             sent = e.loaded;
@@ -302,18 +301,19 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
             done(accepted);
           };
           xhr.onerror = () => done(false);
-          xhr.onabort = () => done(true);
-          xhr.send(uploadBlob().slice(0, size));
+          xhr.onabort = () => done(false);
+          xhr.send(body!.slice(0, size));
         });
         if (ctl.signal.aborted) return;
         if (!ok) {
+          size = Math.max(4000, Math.floor(size / 2));
           if (++failures > 6) fatal = new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
           await sleep(200, ctl.signal).catch(() => undefined);
           continue;
         }
-        // Next request sized to take about a second at this stream's pace (16 kB … 32 MB).
+        // Next request sized to take about a second at this stream's pace (4 kB … 32 MB).
         const took = Math.max(50, performance.now() - started);
-        size = Math.round(Math.min(32_000_000, Math.max(16_000, (size / took) * 1000)));
+        size = Math.round(Math.min(32_000_000, Math.max(4000, (size / took) * 1000)));
       }
     };
 
@@ -376,6 +376,8 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
 
   try {
     await stage("download");
+    if (signal.aborted) throw abortError();
+    emit("upload", 0, null);
     await stage("upload");
   } catch (e) {
     if (signal.aborted || isAbort(e)) throw abortError();

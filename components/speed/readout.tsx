@@ -86,13 +86,14 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
 export function SpeedReadout({ state, unit, onToggle }: Props) {
   const { phase, running, download, live } = state;
   const uploading = phase === "upload";
-  const value = uploading || phase === "download" ? live : download;
+  const value = uploading ? state.upload : phase === "download" ? live : download;
   const label = {
     idle: "Ready",
     latency: "Checking ping",
     download: "Download",
     upload: "Upload",
     done: "Download",
+    partial: "Download",
     error: download ? "Download" : "Test interrupted",
   }[phase];
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
