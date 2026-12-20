@@ -62,3 +62,13 @@ test("download warm-up starts with received bytes even on a slow connection", ()
   assert.equal(down.sample(4200, 1600000), 8);
   assert.equal(down.sample(5200, 1600000), 4);
 });
+
+test("only confirmed upload bytes reset the stall clock", () => {
+  const upload = new TransferEstimate("upload");
+  assert.equal(upload.measuredBytes(100000), 0);
+  upload.confirm(503, 100000);
+  assert.equal(upload.measuredBytes(200000), 0);
+  upload.confirm(200, 100000);
+  assert.equal(upload.measuredBytes(300000), 100000);
+  assert.equal(new TransferEstimate("download").measuredBytes(500), 500);
+});

@@ -19,10 +19,14 @@ export class TransferEstimate {
     return true;
   }
 
+  measuredBytes(transferred: number) {
+    return this.direction === "upload" ? this.confirmed : transferred;
+  }
+
   sample(ms: number, transferred: number) {
     // Count only completed uploads. Timing the whole stage avoids spikes from
     // multiple parallel requests finishing in the same millisecond.
-    if (this.direction === "upload") return throughput(this.confirmed, ms);
+    if (this.direction === "upload") return throughput(this.measuredBytes(transferred), ms);
     if (transferred <= 0) return null;
     this.firstDataMs ??= ms;
     if (ms - this.firstDataMs < 1000) return null;

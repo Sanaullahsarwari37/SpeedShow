@@ -86,20 +86,20 @@ const HELP = {
 
 export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit }) {
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+    <dl className="grid grid-cols-2 gap-px border-y border-border bg-border sm:grid-cols-4">
       {(["download", "upload", "ping", "jitter"] as const).map((key) => {
         const metric = METRICS[key];
         const speed = key === "download" || key === "upload";
         const unavailable = state.phase === "partial" && key === "upload";
         const value = state[key === "ping" ? "latency" : key];
         return (
-          <div key={key} className="glass rounded-[var(--radius-panel)] px-2 py-2.5 sm:px-4 sm:py-4">
-            <dt className={cn(LABEL, "gap-1 max-[380px]:gap-0.5")}>
+          <div key={key} className="min-w-0 bg-surface px-1 py-2 text-center sm:py-3">
+            <dt className={cn(LABEL, "justify-center gap-1 max-[380px]:gap-0.5")}>
               <metric.icon className={cn("size-4 shrink-0 sm:size-5", metric.text)} aria-hidden="true" />
               {metric.label}
               <Hint label={metric.label} text={unavailable ? "The server did not confirm an upload speed. Select Test again to retry." : HELP[key]} />
             </dt>
-            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
+            <dd className="text-base font-semibold tracking-tight tabular-nums sm:text-lg lg:text-xl">
               {unavailable ? <span className="text-sm font-medium text-muted-foreground">Unavailable</span> : value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
             </dd>
           </div>

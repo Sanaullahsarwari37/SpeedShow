@@ -118,7 +118,7 @@ export function SpeedTest() {
   const provider = network.isFetching ? "Detecting…" : network.isError ? null : network.data?.isp ?? network.data?.org;
   const server = colo ? coloName(colo) : "Cloudflare";
   const retest = () => {
-    void refetchNetwork();
+    if (!network.data) void refetchNetwork();
     void start();
   };
 
@@ -133,27 +133,18 @@ export function SpeedTest() {
 
       {/* ───────────── Speed test ───────────── */}
       <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
-        <div className="flex items-center justify-between gap-2 lg:col-span-12">
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-3xl">
-            <span><span className="max-[470px]:sr-only">Internet </span>Speed test</span>
-          </h1>
-          <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
-        </div>
-        <div className="grid gap-4 sm:gap-5 md:grid-cols-[1.05fr_1fr] lg:col-span-12">
-          <Surface as="div" className="rise-in">
-            <div className="meter-well grid h-full items-center px-3 py-3 sm:py-6">
-              <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
-              {state.error && <p role="alert" className="mx-auto max-w-sm px-3 text-center text-sm text-muted-foreground">{state.error}</p>}
+        <Surface as="div" className="rise-in lg:col-span-12">
+          <div className="meter-well relative px-3 pb-4 pt-3 sm:px-5">
+            <div className="flex items-center justify-between gap-2 md:absolute md:inset-x-5 md:top-4">
+              <h1 className="text-base font-semibold tracking-tight sm:text-lg">
+                <span className="max-[400px]:sr-only">Internet </span>Speed test
+              </h1>
+              <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
             </div>
-          </Surface>
-          <div className="grid min-w-0 gap-4 sm:gap-5">
-            <SpeedSummary state={state} unit={rateUnit} />
-            <Surface as="div" pad="md">
-              <LiveChart unit={rateUnit} series={state.series} live={live} />
-            </Surface>
+            <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+            {state.error && <p role="alert" className="mx-auto max-w-sm px-3 text-center text-sm text-muted-foreground">{state.error}</p>}
           </div>
-        </div>
-        <Surface as="div" className="lg:col-span-12">
+          <SpeedSummary state={state} unit={rateUnit} />
           {/* Screen readers hear each stage once and the final result, not every live figure. */}
           <p className="sr-only" aria-live="polite">
             {phase === "partial" ? "Download measured. Upload unavailable. Select Test again to retry." : phase === "done" && result
@@ -183,6 +174,9 @@ export function SpeedTest() {
         </Surface>
 
         <div id="speed-details" hidden={!expanded} className="space-y-4 lg:col-span-12">
+          {expanded && <Surface as="div" pad="md">
+            <LiveChart unit={rateUnit} series={state.series} live={live} />
+          </Surface>}
           <LatencyTile state={state} />
           <p className="text-xs text-muted-foreground">
             Estimated test data · {formatBytes(state.bytes)}. This measures the route through your network to Cloudflare.

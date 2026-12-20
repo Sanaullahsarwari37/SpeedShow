@@ -62,6 +62,15 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setState({ ...EMPTY, phase: "latency", running: true });
+    const interrupt = () => {
+      if (!document.hidden || ctrlRef.current !== ctrl) return;
+      ctrl.abort();
+      ctrlRef.current = null;
+      setState((s) => s.phase === "upload" && s.download != null
+        ? { ...s, phase: "partial", running: false, upload: null, liveLoaded: null }
+        : { ...EMPTY, phase: "error", error: "Test stopped when the tab was hidden. Keep this tab visible and try again." });
+    };
+    document.addEventListener("visibilitychange", interrupt);
 
     try {
       let gotData = false;
@@ -103,6 +112,7 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
         };
       });
     } finally {
+      document.removeEventListener("visibilitychange", interrupt);
       if (ctrlRef.current === ctrl) ctrlRef.current = null;
     }
   }, []);

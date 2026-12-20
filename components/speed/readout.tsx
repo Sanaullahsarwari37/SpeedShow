@@ -49,7 +49,6 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
   const id = useSvgId("dial");
   const eased = useEased(value ?? 0);
   const fraction = dialFraction(eased, unit);
-  const angle = START + fraction * SWEEP;
   const rate = formatRate(value, unit);
   const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
   return (
@@ -60,23 +59,15 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
           <stop offset="1" stopColor={uploading ? ink.from : ink.to} />
         </linearGradient>
       </defs>
-      <circle cx="220" cy="214" r="116" fill="var(--muted)" />
       <Scale unit={unit} />
       <g strokeWidth="13" strokeLinecap="round" fill="none">
         <path d={arc} stroke="var(--border)" />
         {fraction > 0 && <path d={arc} stroke={`url(#${id})`} pathLength="1" strokeDasharray={`${fraction} 1`} />}
       </g>
-      {value != null && (
-        <g>
-          <g transform={`rotate(${angle} 220 214)`}>
-            <path d="M207 214 L220 208 L346 214 L220 220 Z" fill={ink.from} />
-            <circle cx="220" cy="214" r="10" fill="var(--surface)" stroke={ink.from} strokeWidth="3" />
-          </g>
-        </g>
-      )}
       <g textAnchor="middle" fill="currentColor">
-        <text x="220" y="253" fontSize="15" fontWeight="500" className="text-muted-foreground">{label}</text>
-        <text x="220" y="291" fontSize="40" fontWeight="600" letterSpacing="-1">{value == null ? "—" : rate.value}<tspan dx="6" fontSize="16" letterSpacing="0" fill={ink.from}>{rate.unit}</tspan></text>
+        <text x="220" y="146" fontSize="19" fontWeight="500" className="text-muted-foreground">{label}</text>
+        <text x="220" y="230" fontSize={rate.value.length > 5 ? 62 : 78} fontWeight="600" letterSpacing="-3">{value == null ? "—" : rate.value}</text>
+        <text x="220" y="269" fontSize="23" fontWeight="600" fill={ink.from}>{rate.unit}</text>
         {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="318" fontSize="16" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
       </g>
     </svg>
@@ -99,9 +90,9 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
   return (
-    <div className="mx-auto flex w-full max-w-[24rem] flex-col items-center gap-4 pb-2">
+    <div className="mx-auto flex w-full max-w-[23rem] [@media(max-height:700px)]:max-w-[19rem] flex-col items-center gap-4 pb-2">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
-      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 px-6 text-sm">
+      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 rounded-full px-6 text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}
       </Button>
     </div>

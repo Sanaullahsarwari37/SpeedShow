@@ -263,6 +263,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
+            if (value.byteLength) failures = 0;
             meter.add(value.byteLength);
           }
         } catch (e) {
@@ -311,6 +312,7 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
           await sleep(200, ctl.signal).catch(() => undefined);
           continue;
         }
+        failures = 0;
         // Next request sized to take about a second at this stream's pace (4 kB … 32 MB).
         const took = Math.max(50, performance.now() - started);
         size = Math.round(Math.min(32_000_000, Math.max(4000, (size / took) * 1000)));
@@ -342,13 +344,16 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
     try {
       let lastBytes = 0;
       let lastMove = performance.now();
+      let lastScale = 0;
       for (;;) {
         await sleep(CFG.tickMs, signal);
         if (fatal) throw fatal;
         const receivedRate = meter.tick();
         const t = meter.elapsed();
-        if (meter.total !== lastBytes) {
-          lastBytes = meter.total;
+        // Browser buffers can keep moving long after the server stops accepting uploads.
+        const measured = estimate.measuredBytes(meter.total);
+        if (measured !== lastBytes) {
+          lastBytes = measured;
           lastMove = performance.now();
         } else if (performance.now() - lastMove > CFG.stallMs) {
           throw new Error(meter.total ? STALLED_MESSAGE : UNREACHABLE_MESSAGE);
@@ -358,15 +363,18 @@ export async function runSpeedTest({ signal, onUpdate }: { signal: AbortSignal; 
         const live = dir === "upload" ? metrics.upload ?? 0 : receivedRate;
         // Add connections as the line proves faster (one stream can't fill a fast or distant line).
         const want = Math.min(maxStreams, streamsFor(live));
-        if (t > 1000 && want > streams) for (; streams < want; streams++) workers.push(worker());
+        if (t > 1000 && want > streams) {
+          lastScale = t;
+          for (; streams < want; streams++) workers.push(worker());
+        }
         const lm = median(loaded);
         if (lm != null) metrics[dir === "download" ? "loadedDown" : "loadedUp"] = round1(lm);
         emit(dir, live, liveLoaded);
         const settled = meter.settle(metrics[dir]);
-        if (t >= CFG.maxMs || (t >= CFG.minMs && settled)) break;
+        if (t >= CFG.maxMs || (t >= CFG.minMs && t - lastScale >= CFG.stableMs && settled)) break;
       }
       if (!metrics[dir]) throw new Error(dir === "upload" ? "No upload was confirmed. Please retry." : STALLED_MESSAGE);
-      if (performance.now() - lastMove > 2500) throw new Error(STALLED_MESSAGE);
+      if (performance.now() - lastMove > CFG.stableMs) throw new Error(STALLED_MESSAGE);
     } finally {
       ctl.abort();
       signal.removeEventListener("abort", onOuterAbort);
