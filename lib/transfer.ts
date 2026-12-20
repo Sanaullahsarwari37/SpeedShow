@@ -6,6 +6,7 @@ export function throughput(bytes: number, ms: number) {
 export class TransferEstimate {
   private readonly direction: "download" | "upload";
   private confirmed = 0;
+  private firstDataMs?: number;
   private baseline?: { ms: number; bytes: number };
 
   constructor(direction: "download" | "upload") {
@@ -22,7 +23,9 @@ export class TransferEstimate {
     // Count only completed uploads. Timing the whole stage avoids spikes from
     // multiple parallel requests finishing in the same millisecond.
     if (this.direction === "upload") return throughput(this.confirmed, ms);
-    if (ms < 1000) return null;
+    if (transferred <= 0) return null;
+    this.firstDataMs ??= ms;
+    if (ms - this.firstDataMs < 1000) return null;
     // Drop the first second of ramp-up, then weight every second equally.
     this.baseline ??= { ms, bytes: transferred };
     return throughput(transferred - this.baseline.bytes, ms - this.baseline.ms);

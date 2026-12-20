@@ -52,16 +52,16 @@ function Nowcast({ quarters }: { quarters: WeatherData["nowcast"] }) {
   const scale = Math.max(0.2, max);
   const clock = (iso: string) => formatClock(isoMinutes(iso));
   return (
-    <figure className="mt-4 max-w-xs">
-      <figcaption className="mb-1.5 text-[0.7rem] font-semibold tracking-wide text-white/75 uppercase">Precipitation · 15 min intervals</figcaption>
-      <div className="flex h-10" role="group" aria-label={`Upcoming precipitation, up to ${max.toFixed(1)} mm per 15 minutes`}>
+    <figure className="mt-3 max-w-sm">
+      <figcaption className="mb-1.5 text-[0.7rem] font-semibold tracking-wide text-white/75 uppercase">Precipitation · mm per 15 min</figcaption>
+      <div className="flex h-8" role="group" aria-label={`Upcoming precipitation, up to ${max.toFixed(1)} mm per 15 minutes`}>
         {quarters.map((q) => {
           const label = `${clock(q.time)}: ${q.precip.toFixed(2)} mm`;
           return (
             <button type="button" key={q.time} aria-label={label} data-tip={label} data-tip-toggle=""
               className="flex flex-1 items-end rounded px-0.5 hover:bg-white/15 focus-visible:outline-white">
-              <span className="grow-y w-full rounded-sm bg-sky-200"
-                style={{ height: `${q.precip > 0 ? Math.max(12, (q.precip / scale) * 100) : 6}%`, opacity: q.precip > 0 ? 0.9 : 0.25 }} />
+              <span className="grow-y w-full rounded-t-md bg-gradient-to-t from-sky-400 to-sky-100"
+                style={{ height: `${q.precip > 0 ? Math.max(6, (q.precip / scale) * 100) : 0}%`, opacity: q.precip > 0 ? 0.9 : 0.25 }} />
             </button>
           );
         })}
@@ -152,30 +152,30 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
           <div data-reveal="stagger" className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Now: the one card with the live sky */}
             <div
-              className="sky-panel relative isolate flex min-h-[23rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-5 text-white sm:p-6 lg:col-span-6"
+              className="sky-panel relative isolate flex min-h-[18rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-4 text-white sm:p-5 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
               <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
-              <p className="relative z-10 flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
+              <p className="relative z-10 flex items-center gap-2 text-lg font-semibold tracking-tight text-white">
                 {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
                 <span className="min-w-0 truncate" data-tip={placeLabel}>{placeLabel}</span>
                 {!custom && <Chip tone="sky" className="ms-1">Approximate</Chip>}
               </p>
               <div className="relative z-10 mt-1">
                 <LocalClock tz={data.timezone} />
-                <div className="my-4 flex min-h-28 items-center sm:min-h-36">
+                <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <div className="flex items-baseline text-[2.75rem] leading-none font-medium tracking-tight tabular-nums sm:text-5xl">
+                    {t(c.temp)}<span className="text-xl">{units.toUpperCase()}</span>
+                  </div>
                   <div>
-                    <div className="flex items-baseline text-5xl font-medium tracking-tight tabular-nums min-[370px]:text-6xl sm:text-7xl">
-                      {t(c.temp)}<span className="text-xl sm:text-3xl">{units.toUpperCase()}</span>
-                    </div>
-                    <h3 className="mt-2 text-lg font-semibold tracking-tight sm:text-xl">{c.label ?? desc.label}</h3>
-                    <p className="text-sm text-white/90">Feels like {t(c.feelsLike)}</p>
+                    <h3 className="text-base font-semibold tracking-tight">{c.label ?? desc.label}</h3>
+                    <p className="text-xs text-white/90">Feels like {t(c.feelsLike)}</p>
                   </div>
                 </div>
                 {s.today && !data.stale && !isError && (
-                  <div className="mt-4 flex items-center gap-3 text-sm font-medium tabular-nums">
+                  <div className="mt-3 flex items-center gap-3 text-xs font-medium tabular-nums">
                     <span>Low {t(s.today.min)}</span>
-                    <div className="relative h-2 flex-1 rounded-full" style={{ background: tempGradient(s.today.min, s.today.max) }}
+                    <div className="relative h-1.5 flex-1 rounded-full" style={{ background: tempGradient(s.today.min, s.today.max) }}
                       role="img" aria-label={"Current temperature " + t(c.temp) + " on today's forecast scale"}>
                       <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-slate-900 shadow"
                         style={{ left: rangePercent(c.temp, s.today.min, s.today.max) + "%" }} />
@@ -184,13 +184,13 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                   </div>
                 )}
                 {outlook ? (
-                  <p className="mt-5 max-w-sm text-sm text-pretty text-white/90">
+                  <p className="mt-3 max-w-sm text-sm text-pretty text-white/90">
                     {outlook}
                   </p>
                 ) : null}
                 <Nowcast quarters={data.nowcast ?? []} />
               </div>
-              <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-5 text-xs font-medium text-white/95">
+              <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-xs font-medium text-white/95">
                 <span>{s.next}</span>
                 <span>{data.stale || isError ? "Last forecast" : "Forecast"} · {formatClock(isoMinutes(c.time))}</span>
               </div>

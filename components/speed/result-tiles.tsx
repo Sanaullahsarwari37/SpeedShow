@@ -78,7 +78,7 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
 });
 
 const HELP = {
-  download: "How fast you receive data. The result averages the transfer after the first second.",
+  download: "How fast you receive data. The result averages received bytes after one second of data flow. The graph shows short-term changes.",
   upload: "How fast you send data. Only uploads confirmed by the test server count.",
   ping: "Median round-trip delay to the test server while the connection is idle.",
   jitter: "Average change between consecutive ping readings. Lower values mean more consistent timing.",
@@ -89,10 +89,9 @@ export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit
     <dl className="grid grid-cols-2 gap-2 sm:gap-3">
       {(["download", "upload", "ping", "jitter"] as const).map((key) => {
         const metric = METRICS[key];
-        const active = state.phase === (key === "ping" ? "latency" : key);
         const speed = key === "download" || key === "upload";
         const unavailable = state.phase === "partial" && key === "upload";
-        const value = active && key === "download" ? state.live : state[key === "ping" ? "latency" : key];
+        const value = state[key === "ping" ? "latency" : key];
         return (
           <div key={key} className="glass rounded-[var(--radius-panel)] px-2 py-2.5 sm:px-4 sm:py-4">
             <dt className={cn(LABEL, "gap-1 max-[380px]:gap-0.5")}>
@@ -100,7 +99,7 @@ export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit
               {metric.label}
               <Hint label={metric.label} text={unavailable ? "The server did not confirm an upload speed. Select Test again to retry." : HELP[key]} />
             </dt>
-            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl lg:text-3xl">
+            <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
               {unavailable ? <span className="text-sm font-medium text-muted-foreground">Unavailable</span> : value == null ? "—" : speed ? speedLabel(value, unit) : formatMs(value) + " ms"}
             </dd>
           </div>

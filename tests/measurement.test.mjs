@@ -6,7 +6,7 @@ import { bufferbloatGrade, rateConnection } from "../lib/rating.ts";
 
 test("download skips ramp-up and includes pauses and irregular timer intervals", () => {
   const down = new TransferEstimate("download");
-  assert.equal(down.sample(500, 100), null);
+  assert.equal(down.sample(100, 100), null);
   assert.equal(down.sample(1100, 500), null);
   assert.equal(down.sample(2100, 1_000_500), 8);
   assert.equal(down.sample(5100, 1_000_500), 2);
@@ -51,4 +51,14 @@ test("a delayed timer, missing sample or speed change cannot end a test early", 
   assert.equal(sample(4500), false);
   assert.equal(sample(5000), false);
   assert.equal(sample(5500), true);
+});
+
+test("download warm-up starts with received bytes even on a slow connection", () => {
+  const down = new TransferEstimate("download");
+  assert.equal(down.sample(1100, 0), null);
+  assert.equal(down.sample(2200, 1000), null);
+  assert.equal(down.sample(3100, 500000), null);
+  assert.equal(down.sample(3200, 600000), null);
+  assert.equal(down.sample(4200, 1600000), 8);
+  assert.equal(down.sample(5200, 1600000), 4);
 });

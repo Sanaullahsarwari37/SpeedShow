@@ -139,11 +139,16 @@ export const visibilityLabel = (m: number) => (m >= 10000 ? `${Math.round(m / 10
 export function precipOutlook(hours: WeatherHour[], clock: (iso: string, withMinutes?: boolean) => string, nowcast: WeatherQuarter[] = []): string {
   // Next 2 hours: 15-minute data is sharper than hourly chances.
   if (nowcast.length) {
-    const wet = (q: WeatherQuarter) => q.precip >= 0.1;
-    const what = (q: WeatherQuarter) => (describeWeather(q.code).kind === "snow" ? "Snow" : "Rain");
+    const wet = (q: WeatherQuarter) => q.precip > 0;
+    const what = (q: WeatherQuarter) => {
+      const type = precipitationType(q.code);
+      return type === "Freezing" ? "Freezing precipitation" : type ?? "Precipitation";
+    };
     if (wet(nowcast[0])) {
-      const stop = nowcast.findIndex((q) => !wet(q));
-      return stop > 0 ? `${what(nowcast[0])} stopping around ${clock(nowcast[stop].time, true)}` : `${what(nowcast[0])} expected through ${clock(nowcast.at(-1)!.time, true)}`;
+      const initial = what(nowcast[0]);
+      const change = nowcast.find((q) => !wet(q) || what(q) !== initial);
+      if (change && wet(change)) return initial + " changing to " + what(change).toLowerCase() + " around " + clock(change.time, true);
+      return change ? `${initial} stopping around ${clock(change.time, true)}` : `${initial} expected through ${clock(nowcast.at(-1)!.time, true)}`;
     }
     const start = nowcast.findIndex(wet);
     if (start > 0) return `${what(nowcast[start])} starting around ${clock(nowcast[start].time, true)}`;

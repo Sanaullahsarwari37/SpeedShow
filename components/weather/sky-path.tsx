@@ -109,7 +109,7 @@ export function SkyPath({ s }: { s: SunState }) {
   const warm = sunNow > -10 && sunNow < 12 ? 1 - Math.abs(sunNow - 1) / 11 : 0;
   const lowSun = clamp01(sunNow / 12); // 0 on the horizon → 1 from ~12° up
   return (
-    <figure className="mx-auto w-full max-w-[35rem]">
+    <figure className="mx-auto w-full max-w-[29rem]">
       <figcaption className="mb-3 flex flex-wrap justify-between gap-2 text-xs font-medium tabular-nums">
         <span className="inline-flex items-center gap-2">
           <span className="h-0.5 w-4 rounded-full bg-amber-400" />{altitudeLabel("Sun", sunNow)}
@@ -191,7 +191,7 @@ export function SkyPath({ s }: { s: SunState }) {
 
           {cover > 0.05 && (
             <image href={cover > 0.75 ? "/overcast.jpg" : "/cumulus.jpg"} width={W} height={HY}
-              preserveAspectRatio="xMidYMid slice" opacity={cover * (sunNow > 0 ? 0.6 : 0.16)} />
+              preserveAspectRatio="xMidYMid slice" opacity={cover * (sunNow > 0 ? 0.48 : 0.16)} />
           )}
 
           {/* Daylight under today's arc */}

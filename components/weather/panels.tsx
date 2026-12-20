@@ -27,7 +27,7 @@ export function SunMoon({ s }: { s: SunState }) {
 
   return (
     <Surface as="div" className="mt-2">
-      <div className="grid items-center lg:grid-cols-2">
+      <div className="grid items-center md:grid-cols-[0.9fr_1.1fr]">
         <div className="min-w-0 p-3 sm:p-5">
           <SkyPath s={s} />
           <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3">
@@ -43,8 +43,8 @@ export function SunMoon({ s }: { s: SunState }) {
           </div>
           {s.polar && <p className="mt-2 text-xs text-muted-foreground">{s.next}</p>}
         </div>
-        <div className="min-w-0 border-t border-border lg:border-t-0 lg:border-l">
-          <dl className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-3">
+        <div className="min-w-0 border-t border-border md:border-t-0 md:border-l">
+          <dl className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3">
             <Stat
               label="Daylight"
               value={s.daylight != null ? formatMinutes(s.daylight) : "—"}

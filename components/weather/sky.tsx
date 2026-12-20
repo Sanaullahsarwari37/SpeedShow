@@ -67,7 +67,7 @@ function SunDisc({ elevation, veiled }: { elevation: number; veiled: boolean }) 
  * The arc lives in the open sky at the upper right: its horizon sits above the condition text and
  * the rain outlook, so a rising or setting sun / moon never ends up behind any of the card's text.
  */
-const ARC_POS = "left-[calc(62%+var(--f)*30%)] top-[calc(48%-var(--s)*36%)]";
+const ARC_POS = "left-[calc(72%+var(--f)*20%)] top-[calc(48%-var(--s)*36%)]";
 
 /* ------------------------------------------------------------------ */
 /* Moon                                                                */
@@ -233,14 +233,14 @@ export const Sky = React.memo(function Sky({ windKmh, direction, kind, part, sun
         : null}
 
       {/* Sun and moon on their real arc */}
-      <div className="absolute inset-x-0 top-0 h-72 sm:h-80">
+      <div className="absolute inset-x-0 top-0 h-48 sm:h-52">
         {sun != null && bodyOpacity > 0 ? (
-          <div className={`absolute size-36 -translate-x-1/2 -translate-y-1/2 sm:size-52 ${ARC_POS}`} style={{ ...arc(sun, arcHeight), opacity: bodyOpacity }}>
+          <div className={`absolute size-36 -translate-x-1/2 -translate-y-1/2 sm:size-40 ${ARC_POS}`} style={{ ...arc(sun, arcHeight), opacity: bodyOpacity }}>
             <SunDisc elevation={elevation} veiled={kind !== "clear" && kind !== "partly"} />
           </div>
         ) : null}
         {night != null && bodyOpacity > 0 ? (
-          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-20 ${ARC_POS}`} style={{ ...arc(night, arcHeight * 0.85), opacity: bodyOpacity * (part === "day" ? 0.55 : part === "night" ? 1 : 0.8) }}>
+          <div className={`absolute size-12 -translate-x-1/2 -translate-y-1/2 sm:size-14 ${ARC_POS}`} style={{ ...arc(night, arcHeight * 0.85), opacity: bodyOpacity * (part === "day" ? 0.55 : part === "night" ? 1 : 0.8) }}>
             <div className="absolute -inset-6 rounded-full bg-indigo-200/15 blur-2xl" />
             <MoonGlyph fraction={moon} className="relative size-full drop-shadow-[0_0_24px_rgba(199,210,254,0.55)]" />
           </div>
@@ -316,7 +316,7 @@ export const Sky = React.memo(function Sky({ windKmh, direction, kind, part, sun
       ) : null}
 
       {/* Keep the reading legible over bright clouds and fog. */}
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/35 to-slate-950/35" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
       <div className={`absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b ${overcast || kind === "fog" ? "from-black/35 via-black/15" : "from-black/20 via-black/5"} to-transparent`} />
     </div>

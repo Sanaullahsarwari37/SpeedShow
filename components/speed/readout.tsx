@@ -84,13 +84,13 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
 }
 
 export function SpeedReadout({ state, unit, onToggle }: Props) {
-  const { phase, running, download, live } = state;
+  const { phase, running, download } = state;
   const uploading = phase === "upload";
-  const value = uploading ? state.upload : phase === "download" ? live : download;
+  const value = uploading ? state.upload : download;
   const label = {
     idle: "Ready",
     latency: "Checking ping",
-    download: "Download",
+    download: download == null ? "Warming up" : "Download",
     upload: "Upload",
     done: "Download",
     partial: "Download",
@@ -99,7 +99,7 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
   return (
-    <div className="mx-auto flex w-full max-w-[28rem] flex-col items-center gap-4 pb-2">
+    <div className="mx-auto flex w-full max-w-[24rem] flex-col items-center gap-4 pb-2">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
       <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 px-6 text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}

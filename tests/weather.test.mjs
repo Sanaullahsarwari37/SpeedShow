@@ -115,3 +115,8 @@ test("precipitation symbols follow the forecast code, not the probability", () =
     for (const code of codes) assert.equal(precipitationType(code), label);
   }
 });
+
+test("light snow followed by rain is a transition, not a dry interval", () => {
+  const quarters = [{ time: "12:45", code: 85, precip: 0.05 }, { time: "13:00", code: 61, precip: 0.1 }];
+  assert.equal(precipOutlook([], String, quarters), "Snow changing to rain around 13:00");
+});

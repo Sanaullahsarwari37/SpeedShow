@@ -18,7 +18,7 @@ function CardShell({ className, children }: { className?: string; children: Reac
 export function WeatherBodySkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12" role="status" aria-busy="true" aria-label="Loading weather">
-      <div className="flex min-h-[23rem] flex-col gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-gradient-to-br from-slate-700 to-slate-900 p-5 [--shimmer:rgba(255,255,255,0.08)] sm:p-6 lg:col-span-6">
+      <div className="flex min-h-[18rem] flex-col gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-gradient-to-br from-slate-700 to-slate-900 p-5 [--shimmer:rgba(255,255,255,0.08)] sm:p-6 lg:col-span-6">
         <Skeleton className="h-4 w-48 bg-white/[0.07]" />
         <Skeleton className="mt-2 h-20 w-40 rounded-2xl bg-white/[0.07]" />
         <Skeleton className="h-5 w-28 bg-white/[0.07]" />
