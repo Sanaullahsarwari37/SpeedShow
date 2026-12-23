@@ -32,76 +32,76 @@
 /* ---------- Tokens: light by default, dark under `.dark`. Colour only where it carries data. ---------- */
 :root {
   --weather-temp: #b45309;
-  --background: #f2f5fc;
-  --foreground: #10233b;
-  --primary: #234fc9;
-  --primary-foreground: #ffffff;
-  --muted: #102e4e0a;
-  --muted-foreground: #41566e;
-  --accent: #3466ff14;
-  --border: #1437581c;
-  --ring: #325bda;
-  --surface: #ffffff;
-  --edge: rgba(255, 255, 255, 0.7);
-  --card-shadow: 0 4px 18px -10px #1b526f26;
-  --frost: #ffffffbc;
-  --heading-from: #10233b;
-  --heading-to: #34536a;
-  --btn-hover: #193ca8;
-  --aura-left: #93c5fd66;
-  --aura-right: #b9b6ff57;
-  --aura-base: #97e6ff44;
-  --panel: #ffffffd9;
-  --inset: #ffffff73;
+  --background: #efece7;
+  --foreground: #28231f;
+  --primary: #684429;
+  --primary-foreground: #fffcf7;
+  --muted: #45362a0c;
+  --muted-foreground: #60564e;
+  --accent: #83522919;
+  --border: #49342229;
+  --ring: #895531;
+  --surface: #fffdf9;
+  --edge: #ffffffbc;
+  --card-shadow: 0 4px 18px -10px #41280f33;
+  --frost: #fffbf6cd;
+  --heading-from: #28231f;
+  --heading-to: #755337;
+  --btn-hover: #4e311e;
+  --aura-left: #c6ad9060;
+  --aura-right: #ffffffbb;
+  --aura-base: #e9cfaf65;
+  --panel: #fffbf6e0;
+  --inset: #ffffff75;
   --blur: 24px;
   /* Form controls need a 3:1 edge against the page (WCAG 1.4.11). */
-  --input-border: #8392a3;
+  --input-border: #897a6e;
   --popover-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 32px -12px rgba(15, 23, 42, 0.22);
   --shimmer: rgba(255, 255, 255, 0.65);
   /* Metric ink: the colour a metric's text, lines and dots use. Darker in light mode so it stays legible on white. */
   --m-download-from: var(--primary);
-  --m-download-to: #2563eb;
-  --m-upload-from: #7c3aed;
-  --m-upload-to: #6944ac;
-  --m-ping-from: #047857;
-  --m-loaded-from: #a4520a;
-  --m-jitter-from: #215ba1;
+  --m-download-to: #9d6033;
+  --m-upload-from: #7b4c64;
+  --m-upload-to: #995c78;
+  --m-ping-from: #266753;
+  --m-loaded-from: #944916;
+  --m-jitter-from: #385f74;
   color-scheme: light;
 }
 
 .dark {
   --weather-temp: #fbbf24;
-  --background: #080f20;
-  --foreground: #eff7ff;
-  --primary: #87caff;
-  --primary-foreground: #081831;
-  --muted: #a4c7f00d;
-  --muted-foreground: #b8cbe2;
-  --accent: #6ab7ff1c;
-  --border: #b1daff30;
-  --ring: #87caff;
-  --surface: #101e2e;
-  --edge: #c0e6ff0d;
+  --background: #151412;
+  --foreground: #faf5ed;
+  --primary: #f1cca4;
+  --primary-foreground: #281a0e;
+  --muted: #f5ddbe0f;
+  --muted-foreground: #d1c5b9;
+  --accent: #ffd3a620;
+  --border: #ffdfbd30;
+  --ring: #f3c898;
+  --surface: #25221f;
+  --edge: #ffffff16;
   --card-shadow: 0 5px 18px -12px #0006;
-  --frost: #0c1827cc;
-  --heading-from: #ffffff;
-  --heading-to: #a1a1aa;
-  --btn-hover: #bae1ff;
-  --aura-left: #0757a257;
-  --aura-right: #533bc04a;
-  --aura-base: #136da439;
-  --panel: #101d36d9;
-  --inset: #b8ceff12;
-  --input-border: #637a93;
+  --frost: #201d1bd9;
+  --heading-from: #fffaf4;
+  --heading-to: #c0ae9f;
+  --btn-hover: #ffe3bf;
+  --aura-left: #89674548;
+  --aura-right: #6f574639;
+  --aura-base: #71533742;
+  --panel: #25221fea;
+  --inset: #e8cbb913;
+  --input-border: #958578;
   --popover-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --shimmer: rgba(255, 255, 255, 0.08);
   --m-download-from: var(--primary);
-  --m-download-to: #3b82f6;
-  --m-upload-from: #a78bfa;
-  --m-upload-to: #c4b5fd;
-  --m-ping-from: #34d399;
-  --m-loaded-from: #fbbf24;
-  --m-jitter-from: #93c5fd;
+  --m-download-to: #d69b6c;
+  --m-upload-from: #e4aec8;
+  --m-upload-to: #d389af;
+  --m-ping-from: #7bd4b1;
+  --m-loaded-from: #fbbf77;
+  --m-jitter-from: #9dcce0;
   color-scheme: dark;
 }
 
@@ -514,7 +514,12 @@
 }
 
 .meter-well {
-  background: radial-gradient(ellipse at 50% 46%, var(--surface) 12%, var(--accent) 90%);
+  background:
+    radial-gradient(ellipse 47% 105% at center, var(--surface) 28%, transparent 100%),
+    linear-gradient(150deg, transparent 40%, var(--accent) 57%, var(--edge) 57.5%, transparent 66%),
+    linear-gradient(168deg, transparent 30%, var(--edge) 42%, var(--accent) 43%, transparent 69%),
+    linear-gradient(43deg, var(--accent), var(--edge) 24%, var(--accent) 24.6%, transparent 50%),
+    var(--surface);
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
@@ -524,4 +529,48 @@
 
 @supports not (backdrop-filter: blur(2px)) {
   .glass, .frosted { background: var(--surface); }
+}
+
+/* Satin rail with one sliding, bevelled glass lens. */
+.theme-slider {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  place-items: center;
+  width: 6rem;
+  height: 2.625rem;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: linear-gradient(147deg, var(--accent), var(--edge) 41%, transparent 44%, var(--accent) 78%), var(--surface);
+  box-shadow: inset 0 2px 5px #28170826, 0 1px 1px var(--edge);
+}
+.theme-slider::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: inherit;
+  background: linear-gradient(153deg, var(--edge), transparent 41%, var(--accent) 72%, var(--edge)), var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 5px #21150742, inset 0 1px 1px #ffffff8c, inset 0 -2px 3px #5135231a;
+  transition: transform 420ms var(--ease-out-expo);
+}
+.theme-slider svg { width: 1.125rem; height: 1.125rem; color: var(--muted-foreground); transition: transform 450ms var(--ease-out-expo); }
+.dark .theme-slider::before { transform: translateX(100%); }
+:root:not(.dark) .theme-slider svg:first-child, .dark .theme-slider svg:last-child {
+  fill: var(--primary);
+  color: var(--primary);
+  transform: scale(1.08) rotate(-12deg);
+}
+@media (max-width: 359px) {
+  .theme-slider { width: 5rem; height: 2.375rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-slider::before, .theme-slider svg { transition: none; }
+}
+@media (forced-colors: active) {
+  .theme-slider::before { border: 2px solid Highlight; }
 }

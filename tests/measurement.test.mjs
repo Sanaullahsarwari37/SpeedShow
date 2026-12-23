@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chooseServer, latencyStats, LOW_LIMIT, PayloadBudget, streamTarget } from "../lib/measurement.ts";
 import test from "node:test";
-import { StabilityWindow, TransferEstimate } from "../lib/transfer.ts";
+import { RecentFlow, StabilityWindow, TransferEstimate } from "../lib/transfer.ts";
 import { formatMs, speedLabel } from "../lib/format.ts";
 import { bufferbloatGrade, rateConnection } from "../lib/rating.ts";
 
@@ -106,4 +106,23 @@ test("a fast download cannot mask slow upload or irregular ping", () => {
   assert.match(r.blurb, /Limited upload/);
   assert.match(r.blurb, /Timing varies/);
   assert.match(r.blurb, /High ping/);
+});
+
+test("upload excludes slow startup, rejects failed confirmations and retains later stalls", () => {
+  const up = new TransferEstimate("upload");
+  up.confirm(200, 10000, 500);
+  up.confirm(200, 20000, 1500);
+  up.confirm(200, 500000, 2000);
+  up.confirm(503, 800000, 2200);
+  up.confirm(200, 500000, 2500);
+  assert.equal(up.sample(2600, 3000000), 8);
+  assert.equal(up.sample(3500, 3000000), 4);
+});
+
+test("a flat cumulative estimate cannot hide a recent slowdown", () => {
+  const flow = new RecentFlow();
+  assert.equal(flow.matches(1000, 1000000, 8), false);
+  assert.equal(flow.matches(3000, 3000000, 8), true);
+  assert.equal(flow.matches(5000, 4000000, 8), false);
+  assert.equal(flow.matches(7000, 4000000, 8), false);
 });

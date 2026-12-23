@@ -1,6 +1,6 @@
 import { abortError, probe, uploadBlob, sendUpload, requestHeaders, downUrl } from "@/lib/speed-transport";
 import { chooseServer, EDGE_CHUNK, LOW_LIMIT, latencyStats, median, streamTarget, PayloadBudget } from "@/lib/measurement";
-import { StabilityWindow, throughput, TransferEstimate } from "@/lib/transfer";
+import { RecentFlow, StabilityWindow, throughput, TransferEstimate } from "@/lib/transfer";
 import { coloName } from "@/lib/colos";
 import type { SpeedMetrics, SpeedResult } from "@/lib/types";
 
@@ -130,6 +130,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
     const budget = new PayloadBudget(limited ? LOW_LIMIT : Infinity);
     const estimate = new TransferEstimate(dir);
     const meter = new Meter();
+    const recent = new RecentFlow();
     const ctl = new AbortController();
     const stop = () => ctl.abort();
     signal.addEventListener("abort", stop, { once: true });
@@ -164,7 +165,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
           try {
             if (upload) {
               const status = await sendUpload(body!.slice(0, size), fallback, timeout, ctl.signal, meter);
-              if (!estimate.confirm(status, size)) throw new Error("Upload rejected");
+              if (!estimate.confirm(status, size, meter.elapsed())) throw new Error("Upload rejected");
               const took = Math.max(50, performance.now() - start);
               chunk = Math.round(Math.min(32000000, Math.max(4000, size * 800 / took)));
             } else {
@@ -183,7 +184,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
                 failures = 0;
                 if (slot >= target && !limited) { await reader.cancel(); break; }
               }
-              if (!received) throw new Error("Empty download");
+              if (received !== size && slot < target) throw new Error("Incomplete download");
             }
             failures = 0;
           } catch {
@@ -245,7 +246,8 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
         const lm = median(loaded);
         if (lm != null) metrics[upload ? "loadedUp" : "loadedDown"] = round1(lm);
         emit(dir, rate ?? 0, liveLoaded);
-        stable = meter.settle(rate) && t - lastScale >= CFG.stableMs;
+        const sustained = recent.matches(t, measured, rate);
+        stable = meter.settle(rate) && sustained && t - lastScale >= CFG.stableMs;
         if (completedAt != null || t >= CFG.maxMs || (!limited && t >= CFG.minMs && stable)) break;
       }
       if (!metrics[dir] || meter.elapsed() - lastMove > Math.max(CFG.stableMs, stats.latency * 3)) throw new Error(STALLED_MESSAGE);

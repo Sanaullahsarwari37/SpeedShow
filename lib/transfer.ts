@@ -6,6 +6,7 @@ export function throughput(bytes: number, ms: number) {
 export class TransferEstimate {
   private readonly direction: "download" | "upload";
   private confirmed = 0;
+  private lastAckMs?: number;
   private firstDataMs?: number;
   private baseline?: { ms: number; bytes: number };
 
@@ -13,9 +14,14 @@ export class TransferEstimate {
     this.direction = direction;
   }
 
-  confirm(status: number, size: number) {
+  confirm(status: number, size: number, elapsedMs?: number) {
     if (status < 200 || status >= 300) return false;
     this.confirmed += size;
+    if (elapsedMs != null) {
+      this.lastAckMs = elapsedMs;
+      this.firstDataMs ??= elapsedMs;
+      if (elapsedMs - this.firstDataMs >= 1000) this.baseline ??= { ms: elapsedMs, bytes: this.confirmed };
+    }
     return true;
   }
 
@@ -24,15 +30,35 @@ export class TransferEstimate {
   }
 
   sample(ms: number, transferred: number) {
-    // Count only completed uploads. Timing the whole stage avoids spikes from
-    // multiple parallel requests finishing in the same millisecond.
-    if (this.direction === "upload") return throughput(this.measuredBytes(transferred), ms);
+    if (this.direction === "upload") {
+      // Acknowledge whole requests only. Keep a provisional full-stage rate until
+      // the post-ramp interval covers at least a second of parallel completions.
+      const end = this.lastAckMs != null && ms - this.lastAckMs <= 200 ? this.lastAckMs : ms;
+      if (this.baseline && this.lastAckMs != null && this.lastAckMs - this.baseline.ms >= 1000) {
+        return throughput(this.confirmed - this.baseline.bytes, end - this.baseline.ms);
+      }
+      return throughput(this.confirmed, end);
+    }
     if (transferred <= 0) return null;
     this.firstDataMs ??= ms;
     if (ms - this.firstDataMs < 1000) return null;
     // Drop the first second of ramp-up, then weight every second equally.
     this.baseline ??= { ms, bytes: transferred };
     return throughput(transferred - this.baseline.bytes, ms - this.baseline.ms);
+  }
+}
+
+/** Compare recent byte flow to the whole estimate before accepting an early finish. */
+export class RecentFlow {
+  private points: { ms: number; bytes: number }[] = [];
+
+  matches(ms: number, bytes: number, average: number | null) {
+    this.points.push({ ms, bytes });
+    const cutoff = ms - 2000;
+    while (this.points.length > 1 && this.points[1].ms <= cutoff) this.points.shift();
+    const start = this.points[0];
+    const recent = throughput(bytes - start.bytes, ms - start.ms);
+    return average != null && start.ms <= cutoff && recent != null && Math.abs(recent - average) <= average * 0.15;
   }
 }
 

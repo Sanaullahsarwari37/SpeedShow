@@ -23,8 +23,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } } }),
   );
   return (
-    // Light / dark / system (default). Class on <html>, no flash, no transition on switch.
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    // Light / dark / system (default). Class on <html>, no flash.
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <BrowserTheme />
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </ThemeProvider>
