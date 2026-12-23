@@ -32,76 +32,76 @@
 /* ---------- Tokens: light by default, dark under `.dark`. Colour only where it carries data. ---------- */
 :root {
   --weather-temp: #b45309;
-  --background: #eef3fa;
-  --foreground: #142036;
-  --primary: #184ec4;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  /* Keep filled actions consistent. Only foreground accents adapt to dark surfaces. */
+  --action: #1d4ed8;
+  --primary: var(--action);
   --primary-foreground: #ffffff;
-  --muted: #2342690d;
-  --muted-foreground: #485a72;
-  --accent: #2a6af01a;
-  --border: #2448772b;
-  --ring: #165ce5;
+  --muted: #0f172a0d;
+  --muted-foreground: #475569;
+  --accent: #2563eb14;
+  --border: #33415529;
+  --ring: #2563eb;
   --surface: #ffffff;
   --edge: #ffffffbc;
-  --card-shadow: 0 4px 18px -10px #14397133;
+  --card-shadow: 0 4px 18px -10px #0f172a26;
   --frost: #ffffffc4;
-  --heading-from: #142036;
-  --heading-to: #365375;
-  --btn-hover: #113da7;
-  --aura-left: #88bcff73;
-  --aura-right: #dedaff88;
-  --aura-base: #91e5ff52;
+  --heading-from: #0f172a;
+  --heading-to: #475569;
+  --btn-hover: #1e40af;
+  --aura-left: #bfdbfe55;
+  --aura-right: #cbd5e14d;
+  --aura-base: #dbeafe66;
   --panel: #ffffffbf;
   --inset: #ffffff75;
   --blur: 24px;
   /* Form controls need a 3:1 edge against the page (WCAG 1.4.11). */
-  --input-border: #718199;
+  --input-border: #64748b;
   --popover-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 32px -12px rgba(15, 23, 42, 0.22);
   --shimmer: rgba(255, 255, 255, 0.65);
   /* Metric ink: the colour a metric's text, lines and dots use. Darker in light mode so it stays legible on white. */
   --m-download-from: var(--primary);
-  --m-download-to: #1675cf;
-  --m-upload-from: #7240bd;
-  --m-upload-to: #8652d2;
-  --m-ping-from: #087457;
-  --m-loaded-from: #944916;
-  --m-jitter-from: #286393;
+  --m-download-to: #2563eb;
+  --m-upload-from: #6d28d9;
+  --m-upload-to: #7c3aed;
+  --m-ping-from: #047857;
+  --m-loaded-from: #b45309;
+  --m-jitter-from: #0369a1;
   color-scheme: light;
 }
 
 .dark {
   --weather-temp: #fbbf24;
-  --background: #0b101c;
-  --foreground: #f1f6ff;
-  --primary: #8fc7ff;
-  --primary-foreground: #08192e;
-  --muted: #b3d2ff10;
-  --muted-foreground: #b8c8df;
-  --accent: #77b8ff20;
-  --border: #bedaff30;
-  --ring: #90caff;
-  --surface: #172439;
+  --background: #020617;
+  --foreground: #f8fafc;
+  --primary: #93c5fd;
+  --muted: #f1f5f910;
+  --muted-foreground: #cbd5e1;
+  --accent: #60a5fa20;
+  --border: #cbd5e130;
+  --ring: #60a5fa;
+  --surface: #0f172a;
   --edge: #ffffff16;
   --card-shadow: 0 5px 18px -12px #0006;
-  --frost: #111c30cc;
-  --heading-from: #f6f9ff;
-  --heading-to: #afc2dc;
-  --btn-hover: #b1daff;
-  --aura-left: #2259a957;
-  --aura-right: #513e994d;
-  --aura-base: #11708e40;
-  --panel: #172439c7;
-  --inset: #e2efff14;
-  --input-border: #8497b3;
+  --frost: #0f172acc;
+  --heading-from: #f8fafc;
+  --heading-to: #cbd5e1;
+  --aura-left: #1e40af33;
+  --aura-right: #3341554d;
+  --aura-base: #1e3a8a29;
+  --panel: #0f172ad9;
+  --inset: #f1f5f914;
+  --input-border: #94a3b8;
   --popover-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   --shimmer: rgba(255, 255, 255, 0.08);
   --m-download-from: var(--primary);
-  --m-download-to: #57b3ff;
-  --m-upload-from: #c6a8ff;
-  --m-upload-to: #b28af4;
-  --m-ping-from: #65e4bd;
-  --m-loaded-from: #fbbf77;
-  --m-jitter-from: #90d6ff;
+  --m-download-to: #60a5fa;
+  --m-upload-from: #c4b5fd;
+  --m-upload-to: #a78bfa;
+  --m-ping-from: #6ee7b7;
+  --m-loaded-from: #fbbf24;
+  --m-jitter-from: #7dd3fc;
   color-scheme: dark;
 }
 
@@ -214,11 +214,11 @@
 }
 @utility btn-liquid {
   color: var(--primary-foreground);
-  background-color: color-mix(in srgb, var(--primary) 94%, transparent);
-  background-image: linear-gradient(165deg, #ffffff38, transparent 48%, #001e6012);
+  background-color: color-mix(in srgb, var(--action) 96%, transparent);
+  background-image: linear-gradient(165deg, #ffffff24, transparent 48%, #001e6012);
   -webkit-backdrop-filter: blur(14px) saturate(145%);
   backdrop-filter: blur(14px) saturate(145%);
-  box-shadow: inset 0 1px 2px #ffffff88, inset 0 -1px 2px #001f553d, 0 4px 12px -5px color-mix(in srgb, var(--primary) 50%, transparent);
+  box-shadow: inset 0 1px 2px #ffffff88, inset 0 -1px 2px #001f553d, 0 4px 12px -5px color-mix(in srgb, var(--action) 50%, transparent);
   &:hover { background-color: var(--btn-hover); }
 }
 @utility no-scrollbar {
@@ -531,12 +531,12 @@
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .ambient-light { display: none; }
   .glass, .frosted, .inset-glass, .control-glass, .theme-slider, .btn-liquid { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .btn-liquid { background: var(--primary); }
+  .btn-liquid { background: var(--action); }
 }
 
 @supports not (backdrop-filter: blur(2px)) {
   .glass, .frosted, .control-glass { background: var(--surface); }
-  .btn-liquid { background: var(--primary); }
+  .btn-liquid { background: var(--action); }
 }
 
 /* Satin rail with one sliding, bevelled glass lens. */

@@ -218,7 +218,7 @@ export function SpeedTest() {
             </div>
             <button type="button" role="switch" aria-checked={lowData} aria-labelledby="data-label" aria-describedby="data-note"
               disabled={running} onClick={() => { setConserve(false); setLow(!lowData); }}
-              className="control-glass group flex h-8 w-14 shrink-0 items-center rounded-full border border-input p-1 aria-checked:bg-primary disabled:opacity-60">
+              className="control-glass group flex h-8 w-14 shrink-0 items-center rounded-full border border-input p-1 aria-checked:bg-[var(--action)] disabled:opacity-60">
               <span className="size-5 rounded-full bg-muted-foreground shadow-sm transition-transform group-aria-checked:translate-x-6 group-aria-checked:bg-primary-foreground" />
             </button>
           </Surface>

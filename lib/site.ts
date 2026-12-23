@@ -29,7 +29,7 @@ export const siteConfig = {
   locale: "en_US",
   url: origin,
   preview: process.env.VERCEL_ENV === "preview",
-  themeColor: { light: "#eef3fa", dark: "#0b101c" },
+  themeColor: { light: "#f8fafc", dark: "#020617" },
 } as const;
 
 export const absoluteUrl = (path = "/") => siteConfig.url ? new URL(path, siteConfig.url).href : undefined;

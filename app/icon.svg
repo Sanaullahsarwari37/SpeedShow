@@ -1,8 +1,8 @@
 <!-- Generated from lib/brand.ts (markSvg). -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#203958"/><stop offset="1" stop-color="#0c1930"/></linearGradient>
-    <linearGradient id="g" x1="14" y1="50" x2="50" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#52dcec"/><stop offset=".55" stop-color="#65afff"/><stop offset="1" stop-color="#b5caff"/></linearGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#0f172a"/></linearGradient>
+    <linearGradient id="g" x1="14" y1="50" x2="50" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3b82f6"/><stop offset=".55" stop-color="#60a5fa"/><stop offset="1" stop-color="#bfdbfe"/></linearGradient>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#t)"/>
   <rect x=".5" y=".5" width="63" height="63" rx="14.5" fill="none" stroke="#fff" stroke-opacity=".1"/>
