@@ -86,7 +86,8 @@ function useCurrentHours(raw: WeatherData | undefined): WeatherData | undefined 
 }
 
 export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, precise = false, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
-  const data = useCurrentHours(raw);
+  const displayed = React.useMemo(() => raw && isError ? { ...raw, stale: true } : raw, [raw, isError]);
+  const data = useCurrentHours(displayed);
   const s = useSunState(data);
 
   const fmt = React.useMemo<UnitFormat>(
@@ -106,7 +107,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
   const dayHours = date ? data?.hourly.filter((h) => h.time.startsWith(date)) : data?.hourly.slice(0, 24);
   const outlook = React.useMemo(
     () =>
-      data
+      data && !data.stale
         ? precipOutlook(data.hourly, (iso, withMinutes) => formatClock(isoMinutes(iso), withMinutes ? {} : { minute: undefined }), data.nowcast ?? [])
         : "",
     [data],
@@ -141,14 +142,20 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               ? "The forecast service didn't respond. Your speed test isn't affected."
               : "We couldn't detect your location. Search any city above for its forecast and local time."}
           </p>
-          {hasLocation ? (
-            <Button size="sm" className="mt-5" onClick={onRetry} disabled={isFetching}>
-              <RefreshCw className={cn(isFetching && "animate-spin")} /> Try again
-            </Button>
-          ) : null}
+          <Button size="sm" className="mt-5" onClick={onRetry} disabled={isFetching}>
+            <RefreshCw className={cn(isFetching && "animate-spin")} /> Try again
+          </Button>
         </div>
       ) : (
         <>
+          {data.stale ? (
+            <p role="status" className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
+              Last available forecast from {c.time.slice(0, 10)} at {formatClock(isoMinutes(c.time))} local time.
+              <button type="button" className="min-h-8 shrink-0 underline" onClick={onRetry} disabled={isFetching}>
+                {isFetching ? "Checking…" : "Retry"}
+              </button>
+            </p>
+          ) : null}
           <div data-reveal="stagger" className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Now: the one card with the live sky */}
             <div
@@ -169,10 +176,10 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                   </div>
                   <div>
                     <h3 className="text-base font-semibold tracking-tight">{c.label ?? desc.label}</h3>
-                    <p className="text-xs text-white/90">Feels like {t(c.feelsLike)}</p>
+                    {c.feelsLike != null && <p className="text-xs text-white/90">Feels like {t(c.feelsLike)}</p>}
                   </div>
                 </div>
-                {s.today && !data.stale && !isError && (
+                {s.today && !data.stale && (
                   <div className="mt-3 flex items-center gap-3 text-xs font-medium tabular-nums">
                     <span>Low {t(s.today.min)}</span>
                     <div className="relative h-1.5 flex-1 rounded-full" style={{ background: tempGradient(s.today.min, s.today.max) }}
@@ -188,11 +195,11 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
                     {outlook}
                   </p>
                 ) : null}
-                <Nowcast quarters={data.nowcast ?? []} />
+                <Nowcast quarters={data.nowcast} />
               </div>
               <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-xs font-medium text-white/95">
                 <span>{s.next}</span>
-                <span>{data.stale || isError ? "Last forecast" : "Forecast"} · {formatClock(isoMinutes(c.time))}</span>
+                <span>{data.stale ? "Last forecast" : "Forecast"} · {formatClock(isoMinutes(c.time))}</span>
               </div>
             </div>
 
@@ -202,7 +209,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <div className="min-w-0 space-y-3 lg:col-span-12">
               <DailyForecast days={data.daily} today={s.today?.date} selected={date} onSelect={setSelectedDate} units={fmt} />
               {dayHours && dayHours.length >= 2 ? (
-                <HourlyForecast hours={dayHours} isToday={!date && !data.stale && !isError && dayHours[0].time.slice(0, 13) === c.time.slice(0, 13)}
+                <HourlyForecast hours={dayHours} isToday={!date && !data.stale && dayHours[0].time.slice(0, 13) === c.time.slice(0, 13)}
                   title={date ? dayTitle(date) : "Next 24 hours"} units={fmt} />
               ) : <p role="status" className="p-3 text-sm text-muted-foreground">Hourly forecast unavailable for this day.</p>}
             </div>
@@ -212,14 +219,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             <SunMoon s={s} />
           </details>
 
-          {data.stale || isError ? (
-            <p role="status" className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-tile)] border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
-              Forecast from {c.time.slice(0, 10)} at {formatClock(isoMinutes(c.time))} local time.
-              <button type="button" className="min-h-8 shrink-0 underline" onClick={onRetry} disabled={isFetching}>
-                {isFetching ? "Checking…" : "Retry"}
-              </button>
-            </p>
-          ) : null}
           <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">
             Weather &amp; air quality by{" "}
             <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">

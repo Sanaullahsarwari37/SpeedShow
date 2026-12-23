@@ -34,7 +34,18 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
     if (showList) document.getElementById(listId + "-" + active)?.scrollIntoView({ block: "nearest" });
   }, [showList, active, listId]);
 
+  // GPS callbacks cannot be cancelled. Ignore them once a newer choice wins.
+  const pending = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => pending.current?.abort(), []);
+  const cancelLocation = () => {
+    pending.current?.abort();
+    pending.current = null;
+    setLocating(false);
+    setGeoError(null);
+  };
+
   const pick = (p: GeoPlace | null) => {
+    cancelLocation();
     onSelect(p);
     setQ("");
     setOpen(false);
@@ -49,23 +60,29 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
       setGeoError("This browser can't share its location. Search for your town instead.");
       return;
     }
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    const { signal } = request;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        if (signal.aborted) return;
         // ~1 km is plenty for weather and keeps the exact position private.
         const lat = Math.round(pos.coords.latitude * 100) / 100;
         const lon = Math.round(pos.coords.longitude * 100) / 100;
         let place: GeoPlace = { id: `gps:${lat},${lon}`, name: "Your location", admin1: null, country: null, countryCode: null, latitude: lat, longitude: lon, timezone: null, kind: "Precise", precise: true };
         try {
-          const { result } = await fetchJson<{ result: GeoPlace | null }>(`/api/geocode?reverse=1&lat=${lat}&lon=${lon}`);
+          const { result } = await fetchJson<{ result: GeoPlace | null }>(`/api/geocode?reverse=1&lat=${lat}&lon=${lon}`, signal);
           if (result) place = result;
         } catch {
           /* keep the unnamed point: the weather is still for the right place */
         }
-        setLocating(false);
-        pick(place);
+        if (!signal.aborted) pick(place);
       },
       (err) => {
+        if (signal.aborted) return;
+        pending.current = null;
         setLocating(false);
         setGeoError(
           err.code === err.PERMISSION_DENIED
@@ -116,6 +133,7 @@ export function PlaceSearch({ onSelect, custom, near, className }: Props) {
           placeholder="Find a place"
           value={q}
           onChange={(e) => {
+            cancelLocation();
             setQ(e.target.value);
             setOpen(true);
           }}

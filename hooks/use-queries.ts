@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { forecastInstant } from "@/lib/weather";
+import { forecastInstant, freshForecast, usableForecast } from "@/lib/weather";
 import type { GeoPlace, NetworkInfo, WeatherData } from "@/lib/types";
 
 export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -32,23 +32,22 @@ export function useWeather(lat: number | null | undefined, lon: number | null | 
     queryFn: async ({ signal, client, queryKey }) => {
       const next = await fetchJson<WeatherData>(`/api/weather?lat=${lat}&lon=${lon}`, signal);
       const previous = client.getQueryData<WeatherData>(queryKey);
-      if (previous && forecastInstant(next) < forecastInstant(previous)) {
-        throw new Error("The provider returned an older forecast.");
+      if (!usableForecast(next, previous)) {
+        throw new Error("The forecast is outdated.");
       }
       return next;
     },
     enabled: enabled && typeof lat === "number" && typeof lon === "number",
     staleTime: 5 * MIN,
     refetchInterval: ({ state }) => {
-      if (state.error || state.data?.stale) return 2 * MIN;
+      if (state.error || (state.data && !freshForecast(state.data))) return 2 * MIN;
       const next = state.data && forecastInstant(state.data) + 16 * MIN;
       return next ? Math.max(2 * MIN, Math.min(15 * MIN, next - Date.now())) : 15 * MIN;
     },
     // Coming back to the tab after a while shows current conditions, not the ones from when it was opened.
     refetchOnWindowFocus: true,
-    // Two retries with backoff ride out a flaky connection; old data stays on screen meanwhile.
-    retry: 2,
-    retryDelay: (n) => Math.min(8000, 1000 * 2 ** n),
+    // The API retries the provider once. Avoid repeating that entire cycle on a 502.
+    retry: (attempt, error) => attempt === 0 && error instanceof TypeError,
   });
 }
 

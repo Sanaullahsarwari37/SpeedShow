@@ -1,6 +1,6 @@
 import { getJson, json, jsonError, limit, TtlCache } from "@/lib/http";
 import type { WeatherData } from "@/lib/types";
-import { buildAirUrl, buildForecastUrl, normalizeWeather, parseAir, parseCoordinate, usableForecast } from "@/lib/weather";
+import { buildAirUrl, buildForecastUrl, freshForecast, normalizeWeather, parseAir, parseCoordinate, usableForecast } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,8 +27,22 @@ export async function GET(req: Request): Promise<Response> {
   const lon = parseCoordinate(searchParams.get("lon"), -180, 180);
   if (lat === null || lon === null) return jsonError("Invalid or missing lat/lon.", 400);
 
-  const key = process.env.OPEN_METEO_API_KEY || undefined;
   const cacheKey = `${lat},${lon}`;
+  // Share only concurrent work. A response body can be consumed only once,
+  // so each caller gets its own Response below.
+  let request = pending.get(cacheKey);
+  if (!request) {
+    request = loadForecast(lat, lon, cacheKey).finally(() => pending.delete(cacheKey));
+    pending.set(cacheKey, request);
+  }
+  const data = await request;
+  return data ? json(data) : jsonError("Weather is temporarily unavailable.", 502);
+}
+
+const pending = new Map<string, Promise<WeatherData | null>>();
+
+async function loadForecast(lat: number, lon: number, cacheKey: string): Promise<WeatherData | null> {
+  const key = process.env.OPEN_METEO_API_KEY || undefined;
   // Always fetched live. A server-side data cache serves an expired copy to the next
   // visitor while it refreshes, which can show a forecast that is hours old as "now".
   const [forecast, air] = await Promise.all([
@@ -40,14 +54,11 @@ export async function GET(req: Request): Promise<Response> {
     getJson(buildAirUrl(lat, lon, key), { timeoutMs: 3000 }),
   ]);
 
-  // Another request for this location may have finished while air quality was loading.
-  const data = forecast && { ...forecast, air: parseAir(air) };
-  const fallback = lastGood.get(cacheKey);
-  if (data && usableForecast(data, fallback)) {
+  if (forecast) {
+    const data = { ...forecast, air: parseAir(air) };
     lastGood.set(cacheKey, data);
-    return json(data);
+    return freshForecast(data) ? data : { ...data, stale: true };
   }
-
-  if (fallback && usableForecast(fallback)) return json({ ...fallback, stale: true }, { cache: "no-store" });
-  return jsonError("Weather is temporarily unavailable.", 502);
+  const fallback = lastGood.get(cacheKey);
+  return fallback && usableForecast(fallback) ? { ...fallback, stale: true } : null;
 }

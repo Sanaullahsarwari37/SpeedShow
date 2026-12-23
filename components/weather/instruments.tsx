@@ -6,7 +6,7 @@ import { Surface } from "@/components/ui/surface";
 import { MeteoIcon } from "@/components/weather/weather-icon";
 import { windDirection } from "@/lib/format";
 import type { WeatherData } from "@/lib/types";
-import { AQI_BANDS, UV_BANDS, bandIndex, visibilityLabel, type Band } from "@/lib/weather";
+import { AQI_BANDS, UV_BANDS, bandIndex, precipitationTotal, visibilityLabel, type Band } from "@/lib/weather";
 
 const NOTES: Record<string, string> = {
   Wind: "The compass points toward the direction the wind comes from. Gusts are short bursts of stronger wind.",
@@ -84,12 +84,12 @@ function IndexMeter({ title, icon, value, bands }: { title: string; icon: string
 export function Instruments({ data, t, wind }: { data: WeatherData; t: (c: number) => string; wind: (k: number) => string }) {
   const c = data.current;
   const calm = c.windKmh < 0.5;
-  const next = data.hourly.slice(0, 12);
+  const total = precipitationTotal(data.hourly);
   const extra = [
     ["Cloud cover", c.cloudCover + "%"],
     ["Visibility", c.visibilityM == null ? "—" : visibilityLabel(c.visibilityM)],
     ["Sea-level pressure", Math.round(c.pressure) + " hPa"],
-    ["Precipitation · next 12 h", next.length === 12 ? next.reduce((total, h) => total + h.precip, 0).toFixed(1) + " mm" : "—"],
+    ["Precipitation · next 12 h", total != null ? total.toFixed(1) + " mm" : "—"],
   ];
   return (
     <Surface as="div" className="flex h-full flex-col">

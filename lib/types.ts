@@ -43,7 +43,7 @@ export interface GeoPlace {
 
 export interface WeatherCurrent {
   temp: number; // °C
-  feelsLike: number; // °C
+  feelsLike: number | null; // °C
   humidity: number; // %
   dewPoint: number | null; // °C
   windKmh: number;
@@ -53,7 +53,7 @@ export interface WeatherCurrent {
   /** Optional provider wording; the UI falls back to the WMO label. */
   label?: string;
   isDay: boolean;
-  precip: number; // mm
+  precip: number | null; // mm
   cloudCover: number; // %
   pressure: number; // hPa
   uv: number | null;
@@ -68,10 +68,10 @@ export interface WeatherHour {
   label?: string;
   isDay: boolean;
   precipProb: number | null; // %
-  precip: number; // mm
-  windKmh: number;
-  windDir: number; // degrees
-  humidity: number; // %
+  precip: number | null; // mm
+  windKmh: number | null;
+  windDir: number | null; // degrees
+  humidity: number | null; // %
 }
 
 export interface WeatherDay {
@@ -81,7 +81,7 @@ export interface WeatherDay {
   max: number;
   min: number;
   precipProb: number | null;
-  precipSum: number;
+  precipSum: number | null;
   uvMax: number | null;
   sunrise: string | null;
   sunset: string | null;

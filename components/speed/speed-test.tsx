@@ -75,7 +75,7 @@ export function SpeedTest() {
   const [automatic, setAutomatic] = React.useState(true);
   const [countdown, setCountdown] = React.useState(AUTO_DELAY / 1000);
   const lowData = savedLow || conserve;
-  const weather = useWeather(lat, lon, !running || place != null);
+  const weather = useWeather(lat, lon, !live || place != null);
   React.useEffect(() => {
     const link = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
     if (link?.saveData || link?.type === "cellular") {

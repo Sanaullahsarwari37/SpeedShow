@@ -161,7 +161,7 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
         const height = Math.max(2, (h.precipProb / 100) * (BASE - TOP));
         return (
           <g key={h.time}>
-            <title>{`${h.precipProb}% chance${h.precip > 0 ? `, ${h.precip.toFixed(1)} mm` : ""}`}</title>
+            <title>{`${h.precipProb}% chance${h.precip != null && h.precip > 0 ? `, ${h.precip.toFixed(1)} mm` : ""}`}</title>
             <rect x={x - 11} y={TOP} width="22" height={BASE - TOP} rx="5" fill="currentColor" fillOpacity="0.06" />
             <rect
               x={x - 11}
@@ -192,22 +192,23 @@ function PrecipChart({ hours }: { hours: WeatherHour[] }) {
 }
 
 function WindChart({ hours, windValue }: { hours: WeatherHour[]; windValue: UnitFormat["windValue"] }) {
-  const max = Math.max(10, ...hours.map((h) => h.windKmh));
+  const max = Math.max(10, ...hours.map((h) => h.windKmh ?? 0));
   return (
     <>
       {hours.map((h, i) => {
         const x = i * COL + COL / 2;
+        if (h.windKmh == null) return <text key={h.time} x={x} y={TOP} textAnchor="middle" fill="currentColor">{"\u2014"}</text>;
         const k = 0.75 + (h.windKmh / max) * 0.65;
         return (
           <g key={h.time}>
-            <title>{`${Math.round(windValue(h.windKmh))}, from ${windDirection(h.windDir)}`}</title>
+            <title>{`${Math.round(windValue(h.windKmh))}${h.windDir == null ? "" : ", from " + windDirection(h.windDir)}`}</title>
             <text x={x} y={TOP - 8} textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor">
               {Math.round(windValue(h.windKmh))}
             </text>
             {/* Arrow points where the wind blows to (meteorological direction + 180°). */}
-            <g transform={`translate(${x} ${(TOP + BASE) / 2}) rotate(${h.windDir + 180}) scale(${k})`}>
+            {h.windDir != null && h.windKmh > 0 && <g transform={`translate(${x} ${(TOP + BASE) / 2}) rotate(${h.windDir + 180}) scale(${k})`}>
               <path d="M0 -14 L8 4 L0 -1 L-8 4 Z" className="fill-primary" fillOpacity={0.55 + (h.windKmh / max) * 0.45} />
-            </g>
+            </g>}
           </g>
         );
       })}
@@ -278,7 +279,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
                 {tab !== "precip" && <span className="flex h-4 items-center"><Chance value={h.precipProb} /></span>}
                 <button type="button" data-tip-toggle="" className="grid size-14 place-items-center rounded-xl hover:bg-accent focus-visible:bg-accent"
                   aria-label={hourLabel(h.time) + " " + describeWeather(h.code).label}
-                  data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
+                  data-tip={[hourLabel(h.time), describeWeather(h.code).label, units.t(h.temp), chanceLabel(h.precipProb), h.windKmh == null ? "Wind unavailable" : Math.round(units.windValue(h.windKmh)) + " " + units.windUnit].join(" · ")}>
                   <ForecastSymbol code={h.code} chance={h.precipProb} isDay={h.isDay} />
                 </button>
                 <span className={cn("text-xs tabular-nums", isToday && i === 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>
