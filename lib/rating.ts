@@ -10,7 +10,7 @@ export interface Rating {
   blurb: string;
 }
 
-export function rateConnection({ download, latency, loadedDown, loadedUp }: Pick<SpeedMetrics, "download" | "latency" | "loadedDown" | "loadedUp">): Rating {
+export function rateConnection({ download, latency, loadedDown, loadedUp, upload, jitter }: Pick<SpeedMetrics, "download" | "latency" | "loadedDown" | "loadedUp"> & Partial<Pick<SpeedMetrics, "upload" | "jitter">>): Rating {
   const d = download ?? 0;
   const base: Rating =
     d >= 500
@@ -25,10 +25,15 @@ export function rateConnection({ download, latency, loadedDown, loadedUp }: Pick
               ? { tier: "fair", label: "Fair", blurb: "HD video should work. Large downloads may take a while." }
               : { tier: "slow", label: "Slow", blurb: "Video may buffer. Try lowering the resolution." };
 
+  const warnings: string[] = [];
+  if (latency != null && latency > 150) warnings.push("High ping can delay calls and games.");
   // A fast line with heavy bufferbloat still feels laggy in calls and games.
   const bloat = Math.max(loadedDown ?? 0, loadedUp ?? 0) - (latency ?? Infinity);
-  if (bloat > 100 && d >= 8) return { ...base, blurb: `${base.blurb} Latency jumps when the line is busy, so calls and games may lag during transfers.` };
-  return base;
+  if (bloat > 100) warnings.push("Latency rises under load and can cause lag.");
+  if (upload != null && upload < 3) warnings.push("Limited upload may affect video calls.");
+  if (jitter != null && jitter > 30) warnings.push("Timing varies between requests.");
+  if (!warnings.length) return base;
+  return { ...base, label: base.label + " download", blurb: [base.blurb, ...warnings].join(" ") };
 }
 
 /**
@@ -65,7 +70,7 @@ export type ActivityId = (typeof ACTIVITIES)[number]["id"];
 
 type Need = { down?: number; up?: number; ping?: number };
 const meets = (n: Need, d: number, u: number, p: number | null) =>
-  (n.down == null || d >= n.down) && (n.up == null || u >= n.up) && (n.ping == null || p == null || p <= n.ping);
+  (n.down == null || d >= n.down) && (n.up == null || u >= n.up) && (n.ping == null || (p != null && p <= n.ping));
 
 /** What this result comfortably handles, handles with limits, or doesn't. */
 export function readiness({ download, upload, latency }: Pick<SpeedMetrics, "download" | "upload" | "latency">) {

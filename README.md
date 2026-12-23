@@ -1,6 +1,6 @@
 # SpeedShow by TalkNest
 
-A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: calibrated speed dial, live throughput chart and sky weather card. Like fast.com, it starts measuring download the moment the page opens and adds live local time, weather and connection details.
+A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: calibrated speed dial, live throughput chart and sky weather card. It combines download and upload tests with live local time, weather and connection details.
 
 **Measures:** download, upload, idle latency, jitter and **loaded latency** (bufferbloat), with a live trace.
 **Also shows:** public IP, ISP + ASN, location, a live local clock for any city, weather (now, hourly temperature / precipitation / wind tabs, 10 days), a plain-language rain outlook, UV, air quality, sun position and moon phase.
@@ -19,9 +19,15 @@ Before deploying, set `NEXT_PUBLIC_SITE_URL` to the public origin and rebuild. V
 
 ## How the test works
 
-The browser sends ten idle probes to Cloudflare after a warm-up. At least three must succeed. Ping is the median and jitter is the mean absolute change between successive successful probes.
+The standard test starts after four visible seconds and can use hundreds of MB. You can cancel auto-start or select low data. When the browser reports cellular data or data saving, testing defaults to manual low data. Each limited direction reserves at most 5,000,000 payload bytes across all requests, including retries.
 
-Each transfer lasts 5–15 seconds with adaptive parallel requests. Download averages all bytes over elapsed time after the first second, including pauses. Upload divides successful POST payloads by the full stage duration. Unfinished uploads are excluded, which can understate speeds on slow or high-latency links. The upload dial and graph use the running average of confirmed bytes. Browser progress events estimate data usage. The provider comes from IP lookup. Cloudflare serves the test, so results include the path beyond the provider.
+The browser warms Cloudflare and, outside localhost, the same-origin SpeedShow route. It prefers Cloudflare unless unreachable or at least 400 ms and four times as slow. If a standard test fails before receiving data, one retry prefers the alternate route. The fallback is always limited. Hosting it incurs server requests and bandwidth. The route limits each body to 250,000 bytes and uses per-instance rate limits.
+
+Up to seven idle HTTP probes follow warm-up. At least three must succeed. Ping is the median. Jitter averages absolute differences between adjacent successful probes without bridging gaps. A missed HTTP response cannot establish packet loss.
+
+Standard transfers run for 5–15 seconds with one to eight concurrent requests. Download excludes the first second after data starts arriving. Upload divides successfully acknowledged POST payloads by the full stage duration. Unfinished uploads are excluded, which can understate speeds on slow or high-latency links. Limited tests include startup and can finish earlier. The dial and graph show running estimates. Browser progress events estimate data usage. The ISP comes from IP lookup. Results include the route beyond the ISP.
+
+Stable means both estimates stayed within 2% of their respective final readings for at least 2.5 seconds without missed idle probes or transfer retries. This describes consistency within the run, not absolute accuracy. Hidden tabs and detected network changes interrupt the test.
 
 The bufferbloat grade uses the larger of the two loaded median pings minus the idle median. Both directions must have samples. Routing, Wi-Fi, VPNs and other traffic can affect results. Data usage is an estimate of payload bytes and excludes protocol overhead.
 

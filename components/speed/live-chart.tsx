@@ -15,15 +15,14 @@ const GRID = [0, 0.25, 0.5, 0.75];
 const DIRS: Direction[] = ["download", "upload"];
 
 /** Real-time throughput chart; colours come from the shared metric config. */
-export const LiveChart = React.memo(function LiveChart({ series, live, unit }: { unit: RateUnit; series: SeriesPoint[]; live: boolean }) {
+export const LiveChart = React.memo(function LiveChart({ series, live, unit, elapsedMs }: { elapsedMs: number; unit: RateUnit; series: SeriesPoint[]; live: boolean }) {
   const id = useSvgId("c");
   const max = niceMax(Math.max(0.5, ...series.map((p) => p.mbps)) * 1.2);
   // Use measured time so a delayed browser tick leaves the correct horizontal gap.
-  const first = series[0]?.elapsedMs ?? 0;
-  const duration = (series.at(-1)?.elapsedMs ?? first) - first;
+  const duration = elapsedMs;
   const span = Math.max(live ? 10000 : 1, duration);
   const pts: Point[] = series.map((p) => [
-    W * (p.elapsedMs - first) / span,
+    W * p.elapsedMs / span,
     H - BOX.bottom - p.mbps / max * (H - BOX.top - BOX.bottom),
   ]);
   const lineFor = (dir: Direction): Point[] => pts.filter((_, i) => series[i].phase === dir);

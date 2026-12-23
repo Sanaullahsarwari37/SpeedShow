@@ -15,7 +15,7 @@ export const metadata = pageMetadata("/privacy", "Privacy | " + siteConfig.name,
 const SECTIONS = [
   {
     h: "What we measure",
-    p: "Your browser transfers test data directly to and from Cloudflare. It calculates the results locally. Sharing a result includes your download, upload and ping readings and a link to SpeedShow.",
+    p: "Your browser transfers test data to and from Cloudflare or a limited SpeedShow fallback server. It calculates the results locally. Sharing a result includes your download, upload and ping readings and a link to SpeedShow.",
   },
   {
     h: "Your IP address",
@@ -27,7 +27,7 @@ const SECTIONS = [
   },
   {
     h: "What stays on your device",
-    p: "Only your settings are saved, in your browser's local storage: the place you picked for weather, temperature and speed units, and light or dark theme. Test results are not stored at all. Clear these any time in your browser settings.",
+    p: "Only your settings are saved, in your browser's local storage: the place you picked for weather, temperature and speed units, low-data preference, and light or dark theme. Test results are not stored at all. Clear these any time in your browser settings.",
   },
   {
     h: "What we don't do",

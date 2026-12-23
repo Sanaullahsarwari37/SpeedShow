@@ -21,7 +21,7 @@ import { useFlash } from "@/hooks/use-ui";
 import { coloName } from "@/lib/colos";
 import { formatBytes, formatMs, speedLabel, type RateUnit } from "@/lib/format";
 import { rateConnection } from "@/lib/rating";
-import { preloadEngine } from "@/lib/speedtest";
+import { AUTO_DELAY } from "@/lib/measurement";
 import { TIER_TONE } from "@/lib/theme";
 import type { GeoPlace } from "@/lib/types";
 import { copyText, joinParts } from "@/lib/utils";
@@ -45,6 +45,8 @@ const isPlace = (x: unknown): x is GeoPlace | null => {
 const isUnits = (v: unknown): v is Units => v === "c" || v === "f";
 const isRateUnit = (v: unknown): v is RateUnit => v === "bits" || v === "bytes";
 
+const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
+
 export function SpeedTest() {
   const network = useNetworkInfo();
   const [place, setPlace] = useStoredState<GeoPlace | null>("speedshow:weather-place", null, isPlace);
@@ -55,31 +57,58 @@ export function SpeedTest() {
   const lat = place ? place.latitude : network.data?.latitude;
   const lon = place ? place.longitude : network.data?.longitude;
   const hasLocation = lat != null && lon != null;
-  const weather = useWeather(lat, lon);
+
   const homeLat = network.data?.latitude;
   const homeLon = network.data?.longitude;
   const near = React.useMemo(() => (homeLat != null && homeLon != null ? { lat: homeLat, lon: homeLon } : null), [homeLat, homeLon]);
 
   const { state, start, stop } = useSpeedTest({
+    onNetworkChange: () => void network.refetch(),
     getMeta: () => ({ ip: network.data?.ip, isp: network.data?.isp ?? undefined }),
   });
   const { phase, running, result } = state;
   const [expanded, setExpanded] = React.useState(false);
   const live = running && (phase === "download" || phase === "upload");
 
-  // Auto-start like fast.com: download begins as soon as the page is interactive, on any connection (VPN included).
-  // A background tab waits until it is shown, so the result isn't throttled by the browser.
+  const [savedLow, setLow, ready] = useStoredState("speedshow:low-data", false, isBoolean);
+  const [conserve, setConserve] = React.useState(false);
+  const [automatic, setAutomatic] = React.useState(true);
+  const [countdown, setCountdown] = React.useState(AUTO_DELAY / 1000);
+  const lowData = savedLow || conserve;
+  const weather = useWeather(lat, lon, !running || place != null);
   React.useEffect(() => {
-    const go = () => {
-      if (document.visibilityState === "hidden") return;
-      document.removeEventListener("visibilitychange", go);
-      void start();
+    const link = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
+    if (link?.saveData || link?.type === "cellular") {
+      setConserve(true);
+      setAutomatic(false);
+    }
+  }, []);
+  React.useEffect(() => {
+    if (!ready || !automatic || lowData || running) return;
+    let timer: number | undefined;
+    const schedule = () => {
+      clearInterval(timer);
+      if (document.hidden) return;
+      const deadline = performance.now() + AUTO_DELAY;
+      setCountdown(AUTO_DELAY / 1000);
+      timer = window.setInterval(() => {
+        const left = deadline - performance.now();
+        if (left > 0) {
+          setCountdown(Math.ceil(left / 1000));
+          return;
+        }
+        clearInterval(timer);
+        setAutomatic(false);
+        void start(false);
+      }, 250);
     };
-    if (document.visibilityState !== "hidden") return go();
-    void preloadEngine();
-    document.addEventListener("visibilitychange", go);
-    return () => document.removeEventListener("visibilitychange", go);
-  }, [start]);
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [ready, automatic, lowData, running, start]);
 
   // Stable callbacks keep the memoised cards below from re-rendering during a test.
   const refetchNetwork = network.refetch;
@@ -116,10 +145,11 @@ export function SpeedTest() {
 
   const colo = result?.colo ?? state.colo;
   const provider = network.isFetching ? "Detecting…" : network.isError ? null : network.data?.isp ?? network.data?.org;
-  const server = colo ? coloName(colo) : "Cloudflare";
+  const server = state.fallback ? "SpeedShow · limited" : colo ? "Cloudflare · " + coloName(colo) : phase === "idle" ? "Automatic" : phase === "latency" ? "Selecting server" : phase === "error" ? "Unavailable" : "Cloudflare";
   const retest = () => {
-    if (!network.data) void refetchNetwork();
-    void start();
+    setAutomatic(false);
+    void refetchNetwork();
+    void start(lowData);
   };
 
   return (
@@ -142,6 +172,18 @@ export function SpeedTest() {
               <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
             </div>
             <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+            <div className="mx-auto flex flex-wrap items-center justify-center gap-x-3 text-xs text-muted-foreground">
+              <label className="flex min-h-8 items-center gap-1.5">
+                <input type="checkbox" className="size-4 accent-primary" disabled={running} checked={lowData}
+                  onChange={(event) => { setAutomatic(false); setConserve(false); setLow(event.target.checked); }} />
+                Low data
+              </label>
+              {automatic && !lowData && !running && (
+                <button type="button" className="min-h-8 text-primary underline underline-offset-2" onClick={() => setAutomatic(false)}>Cancel auto-start</button>
+              )}
+              <span>{running ? formatBytes(state.bytes) + " transferred" : result ? result.consistency :
+                lowData ? "Up to 10 MB of test data" : automatic ? "Starts in " + countdown + "s · May use hundreds of MB" : "May use hundreds of MB"}</span>
+            </div>
             {state.error && <p role="alert" className="mx-auto max-w-sm px-3 text-center text-sm text-muted-foreground">{state.error}</p>}
           </div>
           <SpeedSummary state={state} unit={rateUnit} />
@@ -158,7 +200,7 @@ export function SpeedTest() {
               <Globe2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate font-medium">{network.data?.source === "local-preview" ? "Local server · " : ""}{provider || "Provider unavailable"}</p>
-                <p className="mt-0.5 break-words text-muted-foreground">Test server · {server.startsWith("Cloudflare") ? server : "Cloudflare · " + server}</p>
+                <p className="mt-0.5 break-words text-muted-foreground">Test server · {server}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -175,11 +217,12 @@ export function SpeedTest() {
 
         <div id="speed-details" hidden={!expanded} className="space-y-4 lg:col-span-12">
           {expanded && <Surface as="div" pad="md">
-            <LiveChart unit={rateUnit} series={state.series} live={live} />
+            <LiveChart unit={rateUnit} series={state.series} live={live} elapsedMs={state.elapsedMs} />
           </Surface>}
           <LatencyTile state={state} />
           <p className="text-xs text-muted-foreground">
-            Estimated test data · {formatBytes(state.bytes)}. This measures the route through your network to Cloudflare.
+            The dial uses a nonlinear scale. Test data · {formatBytes(state.bytes)}. {state.fallback ? "Limited test to the SpeedShow server." : "Measured through your network to Cloudflare."}
+            {result && <span> {result.missed} of {result.probes} idle HTTP probes missed. {result.consistency === "Limited sample" ? "Short transfers can underestimate faster connections." : ""}</span>}
           </p>
           {expanded && rating && result ? (
             <Surface as="div" className="rise-in px-4 py-4 sm:px-5 lg:col-span-12">

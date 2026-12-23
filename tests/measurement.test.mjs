@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { chooseServer, latencyStats, LOW_LIMIT, PayloadBudget, streamTarget } from "../lib/measurement.ts";
 import test from "node:test";
 import { StabilityWindow, TransferEstimate } from "../lib/transfer.ts";
 import { formatMs, speedLabel } from "../lib/format.ts";
@@ -71,4 +72,38 @@ test("only confirmed upload bytes reset the stall clock", () => {
   upload.confirm(200, 100000);
   assert.equal(upload.measuredBytes(300000), 100000);
   assert.equal(new TransferEstimate("download").measuredBytes(500), 500);
+});
+
+test("parallel transfers and retries cannot exceed the low-data payload budget", () => {
+  const budget = new PayloadBudget(LOW_LIMIT);
+  assert.deepEqual([3000000, 1700000, 500000, 500000].map(n => budget.take(n)), [3000000, 1700000, 300000, 0]);
+  assert.equal(budget.remaining, 0);
+});
+
+test("idle median resists outliers and jitter never bridges a missing probe", () => {
+  assert.deepEqual(latencyStats([10, 12, null, 990, 994]), { latency: 501, jitter: 3, missed: 1, probes: 5 });
+  assert.equal(latencyStats([10, null, 11, null, 900]).jitter, null);
+  assert.equal(latencyStats([10, 11, 900]).latency, 11);
+  assert.throws(() => latencyStats([10, null, 12]), /Too few/);
+});
+
+test("only a failed or severely delayed primary switches to the limited server", () => {
+  const edge = { ms: 50 };
+  assert.equal(chooseServer(null, edge), edge);
+  assert.equal(chooseServer(null, null), null);
+  assert.equal(chooseServer({ ms: 390 }, edge).ms, 390);
+  assert.equal(chooseServer({ ms: 500 }, edge), edge);
+  assert.equal(chooseServer({ ms: 500 }, null).ms, 500);
+});
+
+test("stream counts respond to throughput and stay bounded on limited transfers", () => {
+  assert.deepEqual([1, 2, 10, 40, 150, 1000].map(n => streamTarget(n, false)), [1, 2, 4, 6, 8, 8]);
+  assert.equal(streamTarget(1000, true), 3);
+});
+
+test("a fast download cannot mask slow upload or irregular ping", () => {
+  const r = rateConnection({ download: 150, latency: 155, loadedDown: null, loadedUp: null, upload: 1, jitter: 41 });
+  assert.match(r.blurb, /Limited upload/);
+  assert.match(r.blurb, /Timing varies/);
+  assert.match(r.blurb, /High ping/);
 });

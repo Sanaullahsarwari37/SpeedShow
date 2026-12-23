@@ -26,7 +26,7 @@ export function useNetworkInfo() {
   });
 }
 
-export function useWeather(lat: number | null | undefined, lon: number | null | undefined) {
+export function useWeather(lat: number | null | undefined, lon: number | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ["weather", lat, lon],
     queryFn: async ({ signal, client, queryKey }) => {
@@ -37,7 +37,7 @@ export function useWeather(lat: number | null | undefined, lon: number | null | 
       }
       return next;
     },
-    enabled: typeof lat === "number" && typeof lon === "number",
+    enabled: enabled && typeof lat === "number" && typeof lon === "number",
     staleTime: 5 * MIN,
     refetchInterval: ({ state }) => {
       if (state.error || state.data?.stale) return 2 * MIN;

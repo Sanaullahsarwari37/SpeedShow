@@ -137,11 +137,17 @@ export interface SpeedMetrics {
 }
 
 export interface SpeedResult extends SpeedMetrics {
+  bytes: number;
+  consistency: "Stable" | "Variable" | "Limited sample";
+  probes: number;
+  missed: number;
+  elapsedMs: number;
+  fallback: boolean;
   id: string;
   at: number; // epoch ms
   server: string;
   /** Cloudflare data centre that served the test (IATA code). */
-  colo?: string | null;
+  colo: string | null;
   ip?: string;
   isp?: string;
 }

@@ -59,7 +59,7 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
               Bufferbloat {grade.grade}
             </Chip>
           ) : (
-            <span className="pe-2 text-xs text-muted-foreground">{state.phase === "done" ? "Grade unavailable" : "Grade pending"}</span>
+            <span className="pe-2 text-xs text-muted-foreground">{state.running ? "Grade pending" : "Grade unavailable"}</span>
           )
         }
       />
@@ -78,7 +78,7 @@ export const LatencyTile = React.memo(function LatencyTile({ state }: { state: T
 });
 
 const HELP = {
-  download: "How fast you receive data. The result averages received bytes after one second of data flow. The graph shows short-term changes.",
+  download: "How fast you receive data. Standard tests skip the first second of data flow. Limited tests count all bytes. The graph shows short-term changes.",
   upload: "How fast you send data. Only uploads confirmed by the test server count.",
   ping: "Median round-trip delay to the test server while the connection is idle.",
   jitter: "Average change between consecutive ping readings. Lower values mean more consistent timing.",

@@ -8,6 +8,8 @@ import type { SpeedMetrics, SpeedResult } from "@/lib/types";
 import { uid } from "@/lib/utils";
 
 export interface TestState extends SpeedMetrics {
+  fallback: boolean;
+  elapsedMs: number;
   phase: Phase;
   running: boolean;
   series: SeriesPoint[];
@@ -24,6 +26,8 @@ export interface TestState extends SpeedMetrics {
 }
 
 const EMPTY: TestState = {
+  fallback: false,
+  elapsedMs: 0,
   phase: "idle",
   series: [],
   running: false,
@@ -44,20 +48,46 @@ const EMPTY: TestState = {
 
 
 interface Options {
+  onNetworkChange?: () => void;
   onComplete?: (r: SpeedResult) => void;
   /** Extra info stored with each result. */
   getMeta?: () => Pick<SpeedResult, "ip" | "isp">;
 }
 
-export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
+export function useSpeedTest({ onComplete, getMeta, onNetworkChange }: Options = {}) {
   const [state, setState] = useState<TestState>(EMPTY);
   const ctrlRef = useRef<AbortController | null>(null);
-  const cbRef = useRef({ onComplete, getMeta });
+  const cbRef = useRef({ onComplete, getMeta, onNetworkChange });
   useEffect(() => {
-    cbRef.current = { onComplete, getMeta };
+    cbRef.current = { onComplete, getMeta, onNetworkChange };
   });
 
-  const start = useCallback(async () => {
+  useEffect(() => {
+    const link = (navigator as Navigator & { connection?: EventTarget & { type?: string } }).connection;
+    let type = link?.type;
+    const changed = () => {
+      cbRef.current.onNetworkChange?.();
+      if (!ctrlRef.current) return;
+      ctrlRef.current.abort();
+      ctrlRef.current = null;
+      setState({ ...EMPTY, phase: "error", error: "Connection changed. Start a new test when connected." });
+    };
+    // Effective speed can change during our own test. Only react to a physical link change.
+    const check = () => {
+      if (type && link?.type && type !== link.type) changed();
+      type = link?.type;
+    };
+    link?.addEventListener("change", check);
+    window.addEventListener("offline", changed);
+    window.addEventListener("online", changed);
+    return () => {
+      link?.removeEventListener("change", check);
+      window.removeEventListener("offline", changed);
+      window.removeEventListener("online", changed);
+    };
+  }, []);
+
+  const start = useCallback(async (lowData = false) => {
     if (ctrlRef.current) return;
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
@@ -74,26 +104,33 @@ export function useSpeedTest({ onComplete, getMeta }: Options = {}) {
 
     try {
       let gotData = false;
-      const attempt = () =>
-        runSpeedTest({
+      const series: SeriesPoint[] = [];
+      const attempt = (preferBackup = false) => {
+        series.length = 0;
+        return runSpeedTest({
           signal: ctrl.signal,
+          lowData,
+          preferBackup,
           onUpdate: (u) => {
             if (ctrl.signal.aborted) return;
             if (u.bytes > 0 || u.download) gotData = true;
             const phase = u.phase;
-            const point = phase === "download" || (phase === "upload" && u.upload != null) ? { phase, elapsedMs: u.elapsedMs, mbps: u.live } as const : null;
-            setState((s) => ({ ...s, ...u, series: point ? [...s.series, point] : s.series }));
+            const point = (phase === "download" || phase === "upload") && u.live > 0 ? { phase, elapsedMs: u.elapsedMs, mbps: u.live } as const : null;
+            if (point) series.push(point);
+            const snapshot = series.slice();
+            setState((s) => ({ ...s, ...u, series: snapshot }));
           },
         });
+      };
       let r: RunResult;
       try {
         r = await attempt();
       } catch (e) {
         // One quiet retry when the very first connection fails (cold DNS/TLS, captive portal hiccup).
-        if (ctrl.signal.aborted || isAbort(e) || gotData) throw e;
+        if (ctrl.signal.aborted || isAbort(e) || gotData || lowData) throw e;
         await new Promise((res) => setTimeout(res, 600));
         if (ctrl.signal.aborted) throw e;
-        r = await attempt();
+        r = await attempt(true);
       }
       if (ctrl.signal.aborted) return;
       const result: SpeedResult = { id: uid(), at: Date.now(), ...r, ...cbRef.current.getMeta?.() };

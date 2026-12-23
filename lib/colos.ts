@@ -49,8 +49,8 @@ export const COLOS: Record<string, [city: string, lat: number, lon: number]> = {
   PTY: ["Panama City", 9.07, -79.38], SJO: ["San José (CR)", 9.99, -84.2], GUA: ["Guatemala City", 14.58, -90.53], MDE: ["Medellín", 6.16, -75.42],
 };
 
-/** "Bucharest (OTP)", or "Cloudflare XYZ" for a data centre not in the table. */
-export const coloName = (colo: string) => (COLOS[colo] ? `${COLOS[colo][0]} (${colo})` : `Cloudflare ${colo}`);
+/** "Bucharest (OTP)", or "XYZ" for a data centre not in the table. */
+export const coloName = (colo: string) => (COLOS[colo] ? `${COLOS[colo][0]} (${colo})` : colo);
 
 /** Great-circle distance (km) from a point to a data centre; null when either is unknown. */
 export function coloDistanceKm(colo: string | null | undefined, lat: number | null | undefined, lon: number | null | undefined): number | null {
