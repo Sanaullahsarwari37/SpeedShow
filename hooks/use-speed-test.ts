@@ -50,16 +50,14 @@ const EMPTY: TestState = {
 interface Options {
   onNetworkChange?: () => void;
   onComplete?: (r: SpeedResult) => void;
-  /** Extra info stored with each result. */
-  getMeta?: () => Pick<SpeedResult, "ip" | "isp">;
 }
 
-export function useSpeedTest({ onComplete, getMeta, onNetworkChange }: Options = {}) {
+export function useSpeedTest({ onComplete, onNetworkChange }: Options = {}) {
   const [state, setState] = useState<TestState>(EMPTY);
   const ctrlRef = useRef<AbortController | null>(null);
-  const cbRef = useRef({ onComplete, getMeta, onNetworkChange });
+  const cbRef = useRef({ onComplete, onNetworkChange });
   useEffect(() => {
-    cbRef.current = { onComplete, getMeta, onNetworkChange };
+    cbRef.current = { onComplete, onNetworkChange };
   });
 
   useEffect(() => {
@@ -133,7 +131,7 @@ export function useSpeedTest({ onComplete, getMeta, onNetworkChange }: Options =
         r = await attempt(true);
       }
       if (ctrl.signal.aborted) return;
-      const result: SpeedResult = { id: uid(), at: Date.now(), ...r, ...cbRef.current.getMeta?.() };
+      const result: SpeedResult = { id: uid(), at: Date.now(), ...r };
       setState((s) => ({ ...s, ...r, phase: "done", running: false, live: r.download ?? 0, liveLoaded: null, result }));
       cbRef.current.onComplete?.(result);
     } catch (e) {

@@ -48,7 +48,7 @@ Forecast and air quality are fetched together. Concurrent requests for the same 
 - Clocks tick per second; the sun position updates per minute (shared timers).
 - No animation library, no Radix, no CVA (removed `motion`, `@radix-ui/react-slot`, `class-variance-authority`).
 - Glass blur is lighter on phones and the animated background blobs only run on tablets/desktops (the main mobile GPU cost before). One shared 1 s ticker for all clocks.
-- Server: VPN check runs in parallel with the ISP lookup; per-IP results cached for 10 minutes.
+- Server lookups share concurrent requests per IP. Successful ISP and VPN responses are cached in memory for up to 10 minutes. Hosting alone does not imply VPN use. If no ISP is identified, connection details label the network operator separately.
 
 ## Motion & scrolling
 
@@ -64,7 +64,7 @@ Metadata API (title ≈60 chars, description ≈155), canonical URLs, Open Graph
 ## Project layout
 
 ```
-app/                 pages (/, /privacy), API (/api/network|weather|geocode), SEO files, OG image
+app/                 pages (/, /privacy), API (/api/network|weather|geocode|speed), SEO files, OG image
 components/
   ui/                button, surface (+ header), primitives (chip, icon tile, section heading, live dot, skeleton)
   speed/             speed-test (orchestrator), readout, result-tiles, live-chart

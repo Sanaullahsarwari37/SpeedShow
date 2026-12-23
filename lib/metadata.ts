@@ -5,7 +5,7 @@ import { absoluteUrl, siteConfig } from "@/lib/site";
 export function pageMetadata(path: string, title: string, description: string): Metadata {
   const url = absoluteUrl(path);
   const image = absoluteUrl("/opengraph-image");
-  const images = image ? [image] : [];
+  const images = image ? [{ url: image, width: 1200, height: 630, alt: "SpeedShow internet speed test and local weather" }] : [];
   return {
     title: { absolute: title },
     description,

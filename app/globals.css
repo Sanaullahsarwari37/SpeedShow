@@ -134,8 +134,11 @@
     font-feature-settings: "ss01", "cv11";
   }
   button:enabled, summary { cursor: pointer; }
-  @media (max-width: 639px) {
+  @media (max-width: 767px) {
     html { scroll-padding-top: 8rem; }
+  }
+  @media (max-height: 699px) {
+    html { scroll-padding-top: 1rem; }
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 30%, transparent);
@@ -578,6 +581,7 @@
   .theme-slider { width: 5rem; height: 2.375rem; }
 }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   .theme-slider::before, .theme-slider svg { transition: none; }
 }
 @media (forced-colors: active) {

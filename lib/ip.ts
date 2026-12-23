@@ -1,5 +1,21 @@
 import { isIP } from "node:net";
 
+/** Normalize equivalent IPv6 spellings, including IPv4-mapped addresses. */
+export function canonicalIp(value: string | null): string | null {
+  const ip = value?.trim();
+  if (!ip || ip.includes("%")) return null;
+  if (isIP(ip) === 4) return ip;
+  if (isIP(ip) !== 6) return null;
+  const v6 = new URL("http://[" + ip + "]/").hostname.slice(1, -1);
+  if (!v6.startsWith("::ffff:")) return v6;
+  const words = v6.slice(7).split(":");
+  if (words.length !== 2) return v6;
+  return words.flatMap(word => {
+    const n = parseInt(word, 16);
+    return [n >> 8, n & 255];
+  }).join(".");
+}
+
 /**
  * Resolve the caller's IP from platform headers.
  * On Vercel, x-forwarded-for / x-real-ip are set by the platform and cannot be
@@ -8,25 +24,29 @@ import { isIP } from "node:net";
  */
 export function getClientIp(req: Request): string | null {
   const h = req.headers;
-  const candidates = [
-    h.get("x-vercel-forwarded-for"),
-    h.get("cf-connecting-ip"),
-    h.get("x-real-ip"),
-    h.get("x-forwarded-for")?.split(",")[0],
-  ];
-  for (const c of candidates) {
-    const ip = c?.trim();
-    if (ip && isIP(ip)) return ip;
+  const forwarded = h.get("x-forwarded-for")?.split(",")[0] ?? null;
+  const candidates = process.env.VERCEL === "1"
+    ? [h.get("x-vercel-forwarded-for"), h.get("x-real-ip"), forwarded]
+    : [h.get("x-vercel-forwarded-for"), h.get("cf-connecting-ip"), h.get("x-real-ip"), forwarded];
+  for (const candidate of candidates) {
+    const ip = canonicalIp(candidate);
+    if (ip) return ip;
   }
   return null;
 }
 
 /** True for loopback / private / link-local / unique-local addresses. */
-export function isPrivateIp(ip: string): boolean {
+export function isPrivateIp(value: string): boolean {
+  const ip = canonicalIp(value);
+  if (!ip) return true;
   const v = isIP(ip);
   if (v === 4) {
-    const [a, b] = ip.split(".").map(Number);
+    const [a, b, c] = ip.split(".").map(Number);
     return (
+      a >= 224 ||
+      (a === 192 && b === 0 && c === 2) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113) ||
       a === 10 ||
       a === 127 ||
       a === 0 ||
@@ -37,14 +57,7 @@ export function isPrivateIp(ip: string): boolean {
     );
   }
   if (v === 6) {
-    const l = ip.toLowerCase();
-    if (l === "::1" || l === "::") return true;
-    if (l.startsWith("fe8") || l.startsWith("fe9") || l.startsWith("fea") || l.startsWith("feb")) return true;
-    if (l.startsWith("fc") || l.startsWith("fd")) return true;
-    if (l.startsWith("::ffff:")) {
-      const tail = l.slice(7);
-      return isIP(tail) === 4 ? isPrivateIp(tail) : false;
-    }
+    return ip.startsWith("::") || /^(?:fe[89ab]|f[cd]|ff|2001:db8:)/.test(ip);
   }
   return false;
 }

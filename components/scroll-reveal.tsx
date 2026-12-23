@@ -29,24 +29,27 @@ export function ScrollReveal() {
       { rootMargin: "160px 0px", threshold: 0 },
     );
 
-    const scan = () => {
-      document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-shown])").forEach((el) => {
-        if (el.dataset.reveal === "stagger") {
-          Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty("--i", String(Math.min(i, 8))));
-        }
-        io.observe(el); // observing twice is a no-op
-      });
+    const selector = "[data-reveal]:not([data-shown])";
+    const observe = (el: HTMLElement) => {
+      if (el.dataset.reveal === "stagger") {
+        Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty("--i", String(Math.min(i, 8))));
+      }
+      io.observe(el);
     };
-    scan();
-
-    let queued = 0;
-    const mo = new MutationObserver(() => {
-      if (!queued) queued = requestAnimationFrame(() => ((queued = 0), scan()));
+    document.querySelectorAll<HTMLElement>(selector).forEach(observe);
+    // Only inspect newly inserted elements. Meter text updates need no DOM scan.
+    const mo = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          if (node.matches(selector)) observe(node);
+          node.querySelectorAll<HTMLElement>(selector).forEach(observe);
+        }
+      }
     });
     mo.observe(document.body, { childList: true, subtree: true });
 
     return () => {
-      cancelAnimationFrame(queued);
       mo.disconnect();
       io.disconnect();
       root.classList.remove("js-reveal");

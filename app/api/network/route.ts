@@ -1,7 +1,8 @@
 import { json, jsonError, limit } from "@/lib/http";
 import { getClientIp, isPrivateIp } from "@/lib/ip";
 import { lookupNetwork } from "@/lib/network-lookup";
-import { detectVpn, fetchFlags, isCrawlerUserAgent, vpnCheckEnabled } from "@/lib/vpn-detect";
+import { isCrawlerUserAgent } from "@/lib/network-signals";
+import { detectVpn, fetchFlags, vpnCheckEnabled } from "@/lib/vpn-detect";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

@@ -22,6 +22,7 @@ export function useNetworkInfo() {
     queryKey: ["network"],
     queryFn: ({ signal }) => fetchJson<NetworkInfo>("/api/network", signal),
     staleTime: 10 * MIN,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 }

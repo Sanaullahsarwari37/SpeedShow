@@ -46,7 +46,7 @@ export function SurfaceHeader({
       <div className="min-w-0">
         <h2 id={id} className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           {Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-          <span className="truncate">{title}</span>
+          <span className="break-words">{title}</span>
         </h2>
         {description ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p> : null}
       </div>

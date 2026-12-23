@@ -20,7 +20,7 @@ export interface TestUpdate extends SpeedMetrics {
   colo: string | null;
 }
 
-export type RunResult = Omit<SpeedResult, "id" | "at" | "ip" | "isp">;
+export type RunResult = Omit<SpeedResult, "id" | "at">;
 
 const STALLED_MESSAGE = "The transfer stopped responding. Check your connection and try again.";
 

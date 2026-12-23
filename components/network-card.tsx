@@ -34,7 +34,13 @@ function Cell({ icon: Icon, label, children }: { icon: LucideIcon; label: string
 
 /** Your public IP as the headline, then provider, network, location and time zone. */
 export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, isError, isFetching, onRetry }: Props) {
-  const [hidden, setHidden] = React.useState(true);
+  const [revealed, setRevealed] = React.useState(false);
+  const hidden = !data || !revealed || isError;
+  React.useEffect(() => {
+    const mask = () => { if (document.hidden) setRevealed(false); };
+    document.addEventListener("visibilitychange", mask);
+    return () => document.removeEventListener("visibilitychange", mask);
+  }, []);
   const [copied, copy] = useCopy();
 
   return (
@@ -45,10 +51,10 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
         title={data?.source === "local-preview" ? "Local server network" : "Connection details"}
         actions={
           <>
-            <Button variant="ghost" size="icon" aria-label={hidden ? "Show IP address" : "Hide IP address"} aria-pressed={hidden} data-tip={hidden ? "Show IP address" : "Hide IP address"} onClick={() => setHidden((v) => !v)}>
+            <Button variant="ghost" size="icon" aria-label={hidden ? "Show IP address" : "Hide IP address"} disabled={!data || isError} data-tip={hidden ? "Show IP address" : "Hide IP address"} onClick={() => setRevealed(hidden)}>
               {hidden ? <EyeOff /> : <Eye />}
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Refresh connection details" data-tip="Refresh connection details" onClick={onRetry} disabled={isFetching}>
+            <Button variant="ghost" size="icon" aria-label="Refresh connection details" data-tip="Refresh connection details" onClick={() => { setRevealed(false); onRetry(); }} disabled={isFetching}>
               <RefreshCw className={cn(isFetching && "animate-spin")} />
             </Button>
           </>
@@ -74,7 +80,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
             ))}
           </div>
         </div>
-      ) : isError || !data ? (
+      ) : !data ? (
         <div role="alert" className="flex flex-col items-center px-6 py-10 text-center">
           <span className="grid size-11 place-items-center rounded-full bg-accent text-primary">
             <WifiOff className="size-5" aria-hidden="true" />
@@ -87,14 +93,16 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
         </div>
       ) : (
         <>
-          {/* Headline: the public IP */}
+          {isError && <p role="status" className="px-5 pt-4 text-sm text-muted-foreground">
+            Refresh failed. Showing the last known connection.
+          </p>}
           <div className="px-5 py-6 sm:px-6">
             <p className="text-xs text-muted-foreground">Public IP address</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
               <span
-                className="text-foreground font-mono text-2xl font-semibold tracking-tight break-all sm:text-[1.75rem]"
+                className="min-w-0 font-mono text-lg font-semibold tracking-tight break-all sm:text-2xl"
               >
-                {hidden ? data.ip.replace(/[0-9a-f]/gi, "•") : data.ip}
+                {hidden ? <><span aria-hidden="true">•••• •••• ••••</span><span className="sr-only">Hidden</span></> : data.ip}
               </span>
               <Button variant="glass" size="sm" onClick={() => void copy(data.ip)} aria-live="polite">
                 {copied === "done" ? <Check className="text-emerald-600 dark:text-emerald-400" /> : copied === "failed" ? <X /> : <Copy />}
@@ -104,8 +112,8 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {data.version ? <Chip>IPv{data.version}</Chip> : null}
-              {data.vpn.detected ? (
-                <Chip tone="warning" icon={ShieldAlert}>
+              {data.vpn.reasons.length > 0 ? (
+                <Chip tone={data.vpn.detected ? "warning" : "neutral"} icon={data.vpn.detected ? ShieldAlert : Server}>
                   {data.vpn.reasons[0] ?? "VPN / proxy"}
                 </Chip>
               ) : null}
@@ -113,12 +121,12 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
           </div>
 
           <dl className="grid flex-1 grid-cols-1 gap-px border-t border-border bg-muted sm:grid-cols-2 lg:grid-cols-4">
-            <Cell icon={Server} label="Provider">
+            <Cell icon={Server} label={data.isp ? "Internet provider" : "Network operator"}>
               {data.isp ?? data.org ?? "Unknown"}
             </Cell>
-            <Cell icon={Hash} label="Network">
+            <Cell icon={Hash} label="Autonomous system">
               <span className="font-mono text-[0.85rem]">{data.asn ?? "—"}</span>
-              {data.org && data.org !== data.isp ? <span className="block truncate text-xs font-normal text-muted-foreground">{data.org}</span> : null}
+              {data.isp && data.org && data.org !== data.isp ? <span className="block break-words text-xs font-normal text-muted-foreground">{data.org}</span> : null}
             </Cell>
             <Cell icon={MapPin} label="Approx. location (from IP)">
               {joinParts([data.city, data.region, data.country]) || "Unknown"}

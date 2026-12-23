@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         }}
       />}
       <Header />
-      <main id="main" className="page-width pt-5 sm:pt-8">
+      <main id="main" tabIndex={-1} className="page-width pt-5 sm:pt-8">
         <article className="glass mx-auto max-w-3xl rounded-[var(--radius-panel)] p-6 sm:p-10">
           <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
             <ol className="flex items-center gap-1.5">

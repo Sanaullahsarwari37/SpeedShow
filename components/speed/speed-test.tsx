@@ -6,8 +6,6 @@ import { Check, ChevronDown, Globe2, Share2, ShieldCheck, X, Zap } from "lucide-
 
 import { NetworkCard } from "@/components/network-card";
 import { SpeedReadout } from "@/components/speed/readout";
-import { LiveChart } from "@/components/speed/live-chart";
-import { ReadyFor } from "@/components/speed/ready-for";
 import { LatencyTile, SpeedSummary, UnitSwitch } from "@/components/speed/result-tiles";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/primitives";
@@ -25,6 +23,12 @@ import { AUTO_DELAY } from "@/lib/measurement";
 import { TIER_TONE } from "@/lib/theme";
 import type { GeoPlace } from "@/lib/types";
 import { copyText, joinParts } from "@/lib/utils";
+
+// Keep charting and activity recommendations out of the initial bundle.
+const LiveChart = dynamic(() => import("@/components/speed/live-chart").then(m => m.LiveChart), {
+  loading: () => <div role="status" className="min-h-32 text-sm text-muted-foreground">Loading chart…</div>,
+});
+const ReadyFor = dynamic(() => import("@/components/speed/ready-for").then(m => m.ReadyFor));
 
 /** Weather sits below the test: its code loads after the test is interactive. */
 const WeatherCard = React.memo(
@@ -64,7 +68,6 @@ export function SpeedTest() {
 
   const { state, start, stop } = useSpeedTest({
     onNetworkChange: () => void network.refetch(),
-    getMeta: () => ({ ip: network.data?.ip, isp: network.data?.isp ?? undefined }),
   });
   const { phase, running, result } = state;
   const [expanded, setExpanded] = React.useState(false);
@@ -124,7 +127,7 @@ export function SpeedTest() {
     }
   }, []);
 
-  const rating = result ? rateConnection(result) : null;
+  const rating = expanded && result ? rateConnection(result) : null;
   const placeLabel = place
     ? joinParts([place.name, place.admin1, place.country])
     : network.data
@@ -144,7 +147,7 @@ export function SpeedTest() {
   };
 
   const colo = result?.colo ?? state.colo;
-  const provider = network.isFetching ? "Detecting…" : network.isError ? null : network.data?.isp ?? network.data?.org;
+  const provider = network.isFetching && !network.data ? "Detecting…" : network.isError ? null : network.data?.isp ?? network.data?.org;
   const server = state.fallback ? "SpeedShow · limited" : colo ? "Cloudflare · " + coloName(colo) : phase === "idle" ? "Automatic" : phase === "latency" ? "Selecting server" : phase === "error" ? "Unavailable" : "Cloudflare";
   const retest = () => {
     setAutomatic(false);
@@ -154,10 +157,10 @@ export function SpeedTest() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {network.data?.vpn.detected ? (
+      {!network.isError && network.data?.vpn.detected ? (
         <p role="status" className="rise-in mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          Possible VPN detected. The test includes the route through your VPN.
+          Possible VPN or proxy. Results reflect the current route.
         </p>
       ) : null}
 
@@ -172,7 +175,7 @@ export function SpeedTest() {
               <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
             </div>
             <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
-            <div className="mx-auto flex flex-wrap items-center justify-center gap-x-3 text-xs text-muted-foreground">
+            <div className="mx-auto flex min-h-9 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-muted-foreground">
               {automatic && !lowData && !running && (
                 <Button size="sm" onClick={() => setAutomatic(false)}>Cancel auto-start</Button>
               )}
@@ -190,15 +193,15 @@ export function SpeedTest() {
                 ? { idle: "Starting the speed test.", download: "Measuring download speed.", latency: "Connecting.", upload: "Measuring upload speed." }[phase as "idle" | "download" | "latency" | "upload"]
                 : ""}
           </p>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="grid min-w-0 gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6">
             <div className="flex min-w-0 items-center gap-3 text-xs">
               <Globe2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="truncate font-medium">{network.data?.source === "local-preview" ? "Local server · " : ""}{provider || "Provider unavailable"}</p>
+                <p className="line-clamp-2 break-words font-medium">{network.data?.source === "local-preview" ? "Local server · " : ""}{provider || "Provider unavailable"}</p>
                 <p className="mt-0.5 break-words text-muted-foreground">Test server · {server}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:[&_button]:flex-1">
               <Button size="sm" variant="ghost" aria-expanded={expanded} aria-controls="speed-details" onClick={() => { setAutomatic(false); setExpanded(!expanded); }}>
                 {expanded ? "Hide details" : "Details"} <ChevronDown className={expanded ? "rotate-180" : ""} />
               </Button>
@@ -211,41 +214,45 @@ export function SpeedTest() {
         </Surface>
 
         <div id="speed-details" hidden={!expanded} className="space-y-4 lg:col-span-12">
-          <Surface as="div" className="flex items-center justify-between gap-4 px-4 py-3">
-            <div>
-              <p id="data-label" className="text-sm font-medium">Low data</p>
-              <p id="data-note" className="text-xs text-muted-foreground">Limit test payload to 10 MB. Short tests may underestimate speed.</p>
-            </div>
-            <button type="button" role="switch" aria-checked={lowData} aria-labelledby="data-label" aria-describedby="data-note"
-              disabled={running} onClick={() => { setConserve(false); setLow(!lowData); }}
-              className="control-glass group flex h-8 w-14 shrink-0 items-center rounded-full border border-input p-1 aria-checked:bg-[var(--action)] disabled:opacity-60">
-              <span className="size-5 rounded-full bg-muted-foreground shadow-sm transition-transform group-aria-checked:translate-x-6 group-aria-checked:bg-primary-foreground" />
-            </button>
-          </Surface>
-          {expanded && <Surface as="div" pad="md">
-            <LiveChart unit={rateUnit} series={state.series} live={live} elapsedMs={state.elapsedMs} />
-          </Surface>}
-          <LatencyTile state={state} />
-          <p className="text-xs text-muted-foreground">
-            The dial uses a nonlinear scale. Test data · {formatBytes(state.bytes)}. {state.fallback ? "Limited test to the SpeedShow server." : "Measured through your network to Cloudflare."}
-            {result && <span> {result.missed} of {result.probes} idle HTTP probes missed. {result.consistency === "Limited sample" ? "Short transfers can underestimate faster connections." : ""}</span>}
-          </p>
-          {expanded && rating && result ? (
-            <Surface as="div" className="rise-in px-4 py-4 sm:px-5 lg:col-span-12">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                  <Chip tone={TIER_TONE[rating.tier]} icon={Zap}>
-                    {rating.label}
-                  </Chip>
-                  <p className="min-w-0 text-sm text-pretty text-muted-foreground">{rating.blurb}</p>
+          {expanded && (
+            <>
+              <Surface as="div" className="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <p id="data-label" className="text-sm font-medium">Low data</p>
+                  <p id="data-note" className="text-xs text-muted-foreground">Limit test payload to 10 MB. Short tests may underestimate speed.</p>
                 </div>
-              </div>
-              <div className="mt-4 border-t border-border pt-4">
-                <p className="mb-2.5 text-xs font-medium text-muted-foreground">Estimated performance per device</p>
-                <ReadyFor result={result} />
-              </div>
-            </Surface>
-          ) : null}
+                <button type="button" role="switch" aria-checked={lowData} aria-labelledby="data-label" aria-describedby="data-note"
+                  disabled={running} onClick={() => { setConserve(false); setLow(!lowData); }}
+                  className="control-glass group flex h-8 w-14 shrink-0 items-center rounded-full border border-input p-1 aria-checked:bg-[var(--action)] disabled:opacity-60">
+                  <span className="size-5 rounded-full bg-muted-foreground shadow-sm transition-transform group-aria-checked:translate-x-6 group-aria-checked:bg-primary-foreground" />
+                </button>
+              </Surface>
+              <Surface as="div" pad="md">
+                <LiveChart unit={rateUnit} series={state.series} live={live} elapsedMs={state.elapsedMs} />
+              </Surface>
+              <LatencyTile state={state} />
+              <p className="text-xs text-muted-foreground">
+                The dial uses a nonlinear scale. Test data · {formatBytes(state.bytes)}. {state.fallback ? "Limited test to the SpeedShow server." : result ? "Measured through your network to Cloudflare." : ""}
+                {result && <span> {result.missed} of {result.probes} idle HTTP probes missed. {result.consistency === "Limited sample" ? "Short transfers can underestimate faster connections." : ""}</span>}
+              </p>
+              {rating && result ? (
+                <Surface as="div" className="rise-in px-4 py-4 sm:px-5 lg:col-span-12">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                      <Chip tone={TIER_TONE[rating.tier]} icon={Zap}>
+                        {rating.label}
+                      </Chip>
+                      <p className="min-w-0 text-sm text-pretty text-muted-foreground">{rating.blurb}</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 border-t border-border pt-4">
+                    <p className="mb-2.5 text-xs font-medium text-muted-foreground">Estimated performance per device</p>
+                    <ReadyFor result={result} />
+                  </div>
+                </Surface>
+              ) : null}
+            </>
+          )}
         </div>
       </section>
 
@@ -271,7 +278,7 @@ export function SpeedTest() {
       {/* ───────────── Connection ───────────── */}
       <section id="network" aria-label="Network" className="scroll-mt-4 pt-6 sm:pt-10">
         <div data-reveal="stagger" className="grid grid-cols-1">
-          <NetworkCard data={network.data} isLoading={network.isPending} isError={network.isError} isFetching={network.isFetching} onRetry={retryNetwork} />
+          <NetworkCard key={network.data?.ip} data={network.data} isLoading={network.isPending} isError={network.isError} isFetching={network.isFetching} onRetry={retryNetwork} />
         </div>
       </section>
     </div>
