@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { SeriesPoint } from "@/hooks/use-live";
-import { isAbort, runSpeedTest, type Phase, type RunResult } from "@/lib/speedtest";
+import type { Phase, RunResult } from "@/lib/speedtest";
 import type { SpeedMetrics, SpeedResult } from "@/lib/types";
 import { uid } from "@/lib/utils";
 
@@ -101,6 +101,10 @@ export function useSpeedTest({ onComplete, onNetworkChange }: Options = {}) {
     document.addEventListener("visibilitychange", interrupt);
 
     try {
+      const { runSpeedTest } = await import("@/lib/speedtest").catch(() => {
+        throw new Error("Could not load the speed test. Check your connection and reload the page.");
+      });
+      if (ctrl.signal.aborted) return;
       let gotData = false;
       const series: SeriesPoint[] = [];
       const attempt = (preferBackup = false) => {
@@ -125,7 +129,7 @@ export function useSpeedTest({ onComplete, onNetworkChange }: Options = {}) {
         r = await attempt();
       } catch (e) {
         // One quiet retry when the very first connection fails (cold DNS/TLS, captive portal hiccup).
-        if (ctrl.signal.aborted || isAbort(e) || gotData || lowData) throw e;
+        if (ctrl.signal.aborted || gotData || lowData) throw e;
         await new Promise((res) => setTimeout(res, 600));
         if (ctrl.signal.aborted) throw e;
         r = await attempt(true);
@@ -135,7 +139,7 @@ export function useSpeedTest({ onComplete, onNetworkChange }: Options = {}) {
       setState((s) => ({ ...s, ...r, phase: "done", running: false, live: r.download ?? 0, liveLoaded: null, result }));
       cbRef.current.onComplete?.(result);
     } catch (e) {
-      if (ctrl.signal.aborted || isAbort(e)) return;
+      if (ctrl.signal.aborted) return;
       setState((s) => {
         // Only the upload failed. Keep measured results without publishing a complete test.
         if (s.phase === "upload" && s.download != null) {

@@ -19,7 +19,7 @@ Before deploying, set `NEXT_PUBLIC_SITE_URL` to the public origin and rebuild. V
 
 ## How the test works
 
-The standard test starts after four visible seconds and can use hundreds of MB. You can cancel auto-start or open Details to pause auto-start and select Low data. When the browser reports cellular data or data saving, testing defaults to manual low data. Each limited direction reserves at most 5,000,000 payload bytes across all requests, including retries.
+The standard test starts after four visible seconds and can use hundreds of MB. Direct links to Weather and Connection skip auto-start. You can cancel auto-start or open Details to pause auto-start and select Low data. When the browser reports cellular data or data saving, testing defaults to manual low data. Each limited direction reserves at most 5,000,000 payload bytes across all requests, including retries.
 
 The browser warms Cloudflare and, outside localhost, the same-origin SpeedShow route. It prefers Cloudflare unless unreachable or at least 400 ms and four times as slow. If a standard test fails before receiving data, one retry prefers the alternate route. The fallback is always limited. Hosting it incurs server requests and bandwidth. The route limits each body to 250,000 bytes and uses per-instance rate limits.
 
@@ -43,17 +43,17 @@ Forecast and air quality are fetched together. Concurrent requests for the same 
 
 ## Performance
 
-- Home and privacy pages are static (SSG); only the test widgets hydrate. The weather card is code-split.
+- Home and privacy pages are static (SSG); only the test widgets hydrate. Weather search is available immediately. The forecast loads on approach, focus or direct navigation. The speed engine and the sun and moon chart load on demand.
 - Live numbers ease inside the download readout only, so the rest of the page doesn't re-render 60×/s. Cards below the test are memoised with stable callbacks.
-- Clocks tick per second; the sun position updates per minute (shared timers).
+- The local clock and sky use a shared minute timer. Automatic weather refresh pauses during speed transfers.
 - No animation library, no Radix, no CVA (removed `motion`, `@radix-ui/react-slot`, `class-variance-authority`).
-- Glass blur is lighter on phones and the animated background blobs only run on tablets/desktops (the main mobile GPU cost before). One shared 1 s ticker for all clocks.
+- Glass blur is lighter on phones.
 - Server lookups share concurrent requests per IP. Successful ISP and VPN responses are cached in memory for up to 10 minutes. Hosting alone does not imply VPN use. If no ISP is identified, connection details label the network operator separately.
 
 ## Motion & scrolling
 
-- **Smooth scrolling:** `components/smooth-scroll.tsx` runs [Lenis](https://github.com/darkroomengineering/lenis) for inertial wheel scrolling and eased in-page jumps (offset for the sticky header). Touch devices keep native scrolling; "reduce motion" turns smoothing off. Nested scrollers opt out with `data-lenis-prevent`.
-- **Scroll reveals:** add `data-reveal` (one block) or `data-reveal="stagger"` (children follow one by one). `components/reveal-observer.tsx` uses one IntersectionObserver and picks up late content. Content is only hidden once JS runs, so it stays visible without JS and to search engines.
+- Native scrolling respects reduced motion and offsets section links for the sticky header.
+- **Scroll reveals:** add `data-reveal` (one block) or `data-reveal="stagger"` (children follow one by one). `components/scroll-reveal.tsx` uses one IntersectionObserver and picks up late content. Content is only hidden once JS runs, so it stays visible without JS and to search engines.
 - **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); download stays visible during upload, with further metrics under Details. numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
 - All motion is off with `prefers-reduced-motion`.
 

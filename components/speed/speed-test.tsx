@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/primitives";
 import { Surface } from "@/components/ui/surface";
 import type { Units } from "@/components/weather/weather-card";
-import { WeatherCardSkeleton } from "@/components/weather/weather-skeleton";
-import { useNetworkInfo, useWeather } from "@/hooks/use-queries";
+import { WeatherSection } from "@/components/weather/weather-section";
+import { useNetworkInfo } from "@/hooks/use-queries";
 import { useSpeedTest } from "@/hooks/use-speed-test";
 import { useStoredState } from "@/hooks/use-stored";
 import { useFlash } from "@/hooks/use-ui";
@@ -30,13 +30,6 @@ const LiveChart = dynamic(() => import("@/components/speed/live-chart").then(m =
 });
 const ReadyFor = dynamic(() => import("@/components/speed/ready-for").then(m => m.ReadyFor));
 
-/** Weather sits below the test: its code loads after the test is interactive. */
-const WeatherCard = React.memo(
-  dynamic(() => import("@/components/weather/weather-card"), {
-    ssr: false,
-    loading: () => <WeatherCardSkeleton />,
-  }),
-);
 
 /* ----------------------------- storage validators ----------------------------- */
 
@@ -58,10 +51,6 @@ export function SpeedTest() {
   const [rateUnit, setRateUnit] = useStoredState<RateUnit>("speedshow:rate-unit", "bits", isRateUnit);
   const [shared, flashShared] = useFlash(1800);
 
-  const lat = place ? place.latitude : network.data?.latitude;
-  const lon = place ? place.longitude : network.data?.longitude;
-  const hasLocation = lat != null && lon != null;
-
   const homeLat = network.data?.latitude;
   const homeLon = network.data?.longitude;
   const near = React.useMemo(() => (homeLat != null && homeLon != null ? { lat: homeLat, lon: homeLon } : null), [homeLat, homeLon]);
@@ -75,10 +64,10 @@ export function SpeedTest() {
 
   const [savedLow, setLow, ready] = useStoredState("speedshow:low-data", false, isBoolean);
   const [conserve, setConserve] = React.useState(false);
+  const testSection = React.useRef<HTMLElement>(null);
   const [automatic, setAutomatic] = React.useState(true);
   const [countdown, setCountdown] = React.useState(AUTO_DELAY / 1000);
   const lowData = savedLow || conserve;
-  const weather = useWeather(lat, lon, !live || place != null);
   React.useEffect(() => {
     const link = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
     if (link?.saveData || link?.type === "cellular") {
@@ -89,8 +78,16 @@ export function SpeedTest() {
   React.useEffect(() => {
     if (!ready || !automatic || lowData || running) return;
     let timer: number | undefined;
+    const leaveTest = () => {
+      clearInterval(timer);
+      setAutomatic(false);
+    };
     const schedule = () => {
       clearInterval(timer);
+      if (location.hash === "#weather" || location.hash === "#network" || !navigator.onLine) {
+        leaveTest();
+        return;
+      }
       if (document.hidden) return;
       const deadline = performance.now() + AUTO_DELAY;
       setCountdown(AUTO_DELAY / 1000);
@@ -100,24 +97,29 @@ export function SpeedTest() {
           setCountdown(Math.ceil(left / 1000));
           return;
         }
-        clearInterval(timer);
-        setAutomatic(false);
+        leaveTest();
+        // Recheck at dispatch in case focus moved during hydration or scrolling.
+        const bounds = testSection.current?.getBoundingClientRect();
+        if (document.hidden || !navigator.onLine || !bounds || bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+        if (document.activeElement?.closest("#weather, #network")) return;
         void start(false);
       }, 250);
     };
     schedule();
+    window.addEventListener("hashchange", schedule);
+    window.addEventListener("offline", leaveTest);
     document.addEventListener("visibilitychange", schedule);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("hashchange", schedule);
+      window.removeEventListener("offline", leaveTest);
       document.removeEventListener("visibilitychange", schedule);
     };
   }, [ready, automatic, lowData, running, start]);
 
   // Stable callbacks keep the memoised cards below from re-rendering during a test.
   const refetchNetwork = network.refetch;
-  const refetchWeather = weather.refetch;
   const retryNetwork = React.useCallback(() => void refetchNetwork(), [refetchNetwork]);
-  const retryWeather = React.useCallback(() => void (hasLocation ? refetchWeather() : refetchNetwork()), [hasLocation, refetchWeather, refetchNetwork]);
   // Earlier versions kept a test history in this browser; the feature is gone, so clear what's left.
   React.useEffect(() => {
     try {
@@ -156,7 +158,9 @@ export function SpeedTest() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5" onFocusCapture={event => {
+      if (automatic && event.target.closest("#weather, #network")) setAutomatic(false);
+    }}>
       {!network.isError && network.data?.vpn.detected ? (
         <p role="status" className="rise-in mx-auto flex w-fit max-w-full items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200">
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
@@ -165,7 +169,7 @@ export function SpeedTest() {
       ) : null}
 
       {/* ───────────── Speed test ───────────── */}
-      <section id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+      <section ref={testSection} id="test" aria-label="Internet speed test" className="grid scroll-mt-4 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
         <Surface as="div" className="rise-in lg:col-span-12">
           <div className="meter-well relative px-3 pb-4 pt-3 sm:px-5">
             <div className="flex items-center justify-between gap-2 md:absolute md:inset-x-5 md:top-4">
@@ -257,23 +261,17 @@ export function SpeedTest() {
       </section>
 
       {/* ───────────── Weather & local time ───────────── */}
-      <section id="weather" aria-label="Weather" className="scroll-mt-4 pt-6 sm:pt-10">
-        <WeatherCard
-          data={weather.data}
-          isLoading={(!place && network.isPending) || weather.isLoading}
-          isError={weather.isError}
-          isFetching={weather.isFetching}
-          placeLabel={placeLabel}
-          hasLocation={hasLocation}
-          custom={place !== null}
-          precise={place?.precise === true}
-          onSelectPlace={setPlace}
-          near={near}
-          onRetry={retryWeather}
-          units={units}
-          onUnits={setUnits}
-        />
-      </section>
+      <WeatherSection
+        place={place}
+        placeLabel={placeLabel}
+        detecting={network.isPending}
+        testing={live}
+        near={near}
+        onSelectPlace={setPlace}
+        retryNetwork={retryNetwork}
+        units={units}
+        onUnits={setUnits}
+      />
 
       {/* ───────────── Connection ───────────── */}
       <section id="network" aria-label="Network" className="scroll-mt-4 pt-6 sm:pt-10">

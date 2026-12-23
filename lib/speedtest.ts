@@ -36,7 +36,6 @@ const CFG = {
   loadedEveryMs: 500,
 } as const;
 
-export const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((res, rej) => {

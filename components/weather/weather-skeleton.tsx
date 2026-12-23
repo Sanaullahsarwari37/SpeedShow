@@ -48,22 +48,3 @@ export function WeatherBodySkeleton() {
     </div>
   );
 }
-
-/** Whole-section placeholder shown while the weather code itself is loading. */
-export function WeatherCardSkeleton() {
-  return (
-    <div aria-hidden="true" className="min-w-0">
-      <div className="mb-4 flex flex-col gap-3 px-1 sm:mb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-6 w-52" />
-        </div>
-        <div className="flex items-center gap-2 lg:w-[28rem]">
-          <Skeleton className="h-10 flex-1 rounded-full" />
-          <Skeleton className="h-9 w-20 rounded-full" />
-        </div>
-      </div>
-      <WeatherBodySkeleton />
-    </div>
-  );
-}

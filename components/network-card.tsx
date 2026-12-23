@@ -20,14 +20,14 @@ interface Props {
 
 function Cell({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 bg-surface/50 px-5 py-4 sm:px-6">
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 text-sm font-medium break-words">{children}</dd>
-      </div>
+    <div className="relative min-w-0 bg-surface/50 py-4 ps-16 pe-5 sm:ps-[4.25rem] sm:pe-6">
+      <dt className="text-xs text-muted-foreground">
+        <span className="absolute start-5 top-4 grid size-8 place-items-center rounded-lg bg-accent text-primary sm:start-6">
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-medium break-words">{children}</dd>
     </div>
   );
 }

@@ -17,7 +17,7 @@ const dateKey = (p: { year: number; month: number; day: number }) => `${p.year}-
  * Where the sun and moon are right now at the place, updated once a minute
  * (not every second, so the whole weather card doesn't re-render per tick).
  */
-export function useSunState(data: WeatherData | undefined) {
+export function useSunState(data: WeatherData | undefined, includeEvents: boolean) {
   const now = useNow(60_000);
   return React.useMemo(() => {
     if (!data) return null;
@@ -119,8 +119,8 @@ export function useSunState(data: WeatherData | undefined) {
       /** 0..1 progress of the moon across the sky (moonrise → moonset), null while it is down. */
       moonSky,
       /** Moonrise / moonset today (local minutes), null on a day without one. */
-      moonRise: dayEvent(true),
-      moonSet: dayEvent(false),
+      moonRise: includeEvents ? dayEvent(true) : null,
+      moonSet: includeEvents ? dayEvent(false) : null,
       /** The place, and its local midnight (UTC ms), for plotting the sun and moon through the day. */
       lat,
       lon,
@@ -143,7 +143,7 @@ export function useSunState(data: WeatherData | undefined) {
       },
       today,
     };
-  }, [data, now]);
+  }, [data, now, includeEvents]);
 }
 
 export type SunState = NonNullable<ReturnType<typeof useSunState>>;

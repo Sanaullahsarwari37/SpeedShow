@@ -27,7 +27,7 @@ export function useNetworkInfo() {
   });
 }
 
-export function useWeather(lat: number | null | undefined, lon: number | null | undefined, enabled = true) {
+export function useWeather(lat: number | null | undefined, lon: number | null | undefined, enabled = true, refresh = true) {
   return useQuery({
     queryKey: ["weather", lat, lon],
     queryFn: async ({ signal, client, queryKey }) => {
@@ -41,12 +41,13 @@ export function useWeather(lat: number | null | undefined, lon: number | null | 
     enabled: enabled && typeof lat === "number" && typeof lon === "number",
     staleTime: 5 * MIN,
     refetchInterval: ({ state }) => {
+      if (!refresh) return false;
       if (state.error || (state.data && !freshForecast(state.data))) return 2 * MIN;
       const next = state.data && forecastInstant(state.data) + 16 * MIN;
       return next ? Math.max(2 * MIN, Math.min(15 * MIN, next - Date.now())) : 15 * MIN;
     },
     // Coming back to the tab after a while shows current conditions, not the ones from when it was opened.
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: refresh,
     // The API retries the provider once. Avoid repeating that entire cycle on a 502.
     retry: (attempt, error) => attempt === 0 && error instanceof TypeError,
   });

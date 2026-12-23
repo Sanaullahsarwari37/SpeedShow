@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { CloudOff, MapPin, Navigation, RefreshCw, Search } from "lucide-react";
 
 import { LocalClock } from "@/components/local-time";
@@ -9,24 +10,20 @@ import { Chip } from "@/components/ui/primitives";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/segmented";
 import { Instruments } from "@/components/weather/instruments";
 import { dayTitle, DailyForecast, HourlyForecast, type UnitFormat } from "@/components/weather/forecast";
-import { SunMoon } from "@/components/weather/panels";
-import { PlaceSearch } from "@/components/weather/place-search";
 import { Sky } from "@/components/weather/sky";
 import { useSunState } from "@/components/weather/use-sun";
 import { WeatherBodySkeleton } from "@/components/weather/weather-skeleton";
 import { cToF, formatClock, isoMinutes, kmhToMph, zonedParts } from "@/lib/format";
 import { useNow } from "@/hooks/use-now";
-import type { LatLon } from "@/hooks/use-queries";
-import type { GeoPlace, WeatherData } from "@/lib/types";
+import type { WeatherData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { describeWeather, forecastWindow, precipOutlook, skyColors, tempGradient, rangePercent } from "@/lib/weather";
 
-export type Units = "c" | "f";
-const TEMP_OPTIONS: SegmentOption<Units>[] = [
-  { value: "c", label: "°C" },
-  { value: "f", label: "°F" },
-];
+const SunMoon = dynamic(() => import("@/components/weather/panels").then(m => m.SunMoon), {
+  loading: () => <p className="p-4 text-sm" role="status">Loading sky chart…</p>,
+});
 
+export type Units = "c" | "f";
 interface Props {
   data: WeatherData | undefined;
   isLoading: boolean;
@@ -37,12 +34,8 @@ interface Props {
   custom: boolean;
   /** The place is the device's own precise location. */
   precise?: boolean;
-  onSelectPlace: (p: GeoPlace | null) => void;
-  /** The visitor's detected location, to rank nearby search results first. */
-  near?: LatLon | null;
   onRetry: () => void;
   units: Units;
-  onUnits: (u: Units) => void;
 }
 
 /** Next 2 hours of rain in 15-minute bars (only shown when some is expected). */
@@ -85,10 +78,11 @@ function useCurrentHours(raw: WeatherData | undefined): WeatherData | undefined 
   }, [raw, now]);
 }
 
-export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, precise = false, onSelectPlace, near, onRetry, units, onUnits: setUnits }: Props) {
+export default function WeatherCard({ data: raw, isLoading, isError, isFetching, placeLabel, hasLocation, custom, precise = false, onRetry, units }: Props) {
   const displayed = React.useMemo(() => raw && isError ? { ...raw, stale: true } : raw, [raw, isError]);
   const data = useCurrentHours(displayed);
-  const s = useSunState(data);
+  const [skyOpen, setSkyOpen] = React.useState(false);
+  const s = useSunState(data, skyOpen);
 
   const fmt = React.useMemo<UnitFormat>(
     () => ({
@@ -120,15 +114,6 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
 
   return (
     <div className="lazy-section">
-      <div className="mb-4 grid grid-cols-[1fr_auto] items-center gap-3 sm:mb-5 md:grid-cols-[1fr_minmax(18rem,26rem)_auto]">
-        <h2 id="weather-title" className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Weather
-        </h2>
-        <PlaceSearch onSelect={(place) => { setSelectedDate(null); onSelectPlace(place); }} custom={custom} near={near}
-          className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto" />
-        <SegmentedControl label="Temperature unit" options={TEMP_OPTIONS} value={units} onChange={setUnits} size="md" />
-      </div>
-
       {busy ? (
         <WeatherBodySkeleton />
       ) : !data || !desc || !s || !c ? (
@@ -214,9 +199,9 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               ) : <p role="status" className="p-3 text-sm text-muted-foreground">Hourly forecast unavailable for this day.</p>}
             </div>
           </div>
-          <details className="mt-3">
+          <details className="mt-3" onToggle={event => setSkyOpen(event.currentTarget.open)}>
             <summary className="control-glass w-fit cursor-pointer rounded-control px-3 py-2 text-sm font-medium text-primary">Sun &amp; moon</summary>
-            <SunMoon s={s} />
+            {skyOpen && <SunMoon s={s} />}
           </details>
 
           <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">
