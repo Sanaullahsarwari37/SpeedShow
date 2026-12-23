@@ -1,6 +1,6 @@
 /**
  * The SpeedShow mark, defined once: a dark tile holding the same 270° gauge
- * as the speed test (champagne progress, white needle).
+ * as the speed test (ice-blue progress, white needle).
  * Used by <LogoMark>, the favicon, app icons and the social card.
  *
  * Geometry on a 64 × 64 grid: gauge centre (32, 35), radius 19,
@@ -8,11 +8,11 @@
  */
 
 export const BRAND_COLORS = {
-  tile: "#1f1c1a",
-  tileTop: "#554b43",
-  from: "#ce9673",
-  via: "#ffe6c1",
-  to: "#fffaf2",
+  tile: "#0c1930",
+  tileTop: "#203958",
+  from: "#52dcec",
+  via: "#65afff",
+  to: "#b5caff",
 } as const;
 
 export const MARK = {

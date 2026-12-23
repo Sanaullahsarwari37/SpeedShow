@@ -13,7 +13,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
 
   return (
     <div className={cn("flex items-center gap-1", className)} role="group" aria-label="Colour theme">
-      <button type="button" className="grid size-9 place-items-center text-muted-foreground hover:bg-muted aria-pressed:bg-accent aria-pressed:text-primary"
+      <button type="button" className="control-glass grid size-9 place-items-center text-muted-foreground hover:bg-muted aria-pressed:bg-accent aria-pressed:text-primary"
         title="Follow system theme" aria-label="Follow system theme" aria-pressed={mounted && theme === "system"}
         onClick={() => setTheme("system")}>
         <Monitor size={16} aria-hidden="true" />

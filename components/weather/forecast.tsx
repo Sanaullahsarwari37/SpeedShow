@@ -330,7 +330,7 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
                 data-tip={label.join(" · ")}
                 onClick={() => onSelect(isToday || active ? null : d.date)}
                 className={cn("flex h-full w-full flex-col items-center rounded-[var(--radius-tile)] border py-2 text-sm tabular-nums transition-colors",
-                  active ? "border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
+                  active ? "control-glass border-primary/50 bg-accent text-primary" : "border-transparent hover:bg-muted")}>
                 <span className="text-xs font-semibold">{isToday ? "Today" : shortDay.format(new Date(d.date + "T12:00Z"))}</span>
                 <span className="grid size-14 place-items-center"><ForecastSymbol code={d.code} chance={chance} /></span>
                 <span className="flex gap-1.5 font-semibold text-foreground">

@@ -173,13 +173,8 @@ export function SpeedTest() {
             </div>
             <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
             <div className="mx-auto flex flex-wrap items-center justify-center gap-x-3 text-xs text-muted-foreground">
-              <label className="flex min-h-8 items-center gap-1.5">
-                <input type="checkbox" className="size-4 accent-primary" disabled={running} checked={lowData}
-                  onChange={(event) => { setAutomatic(false); setConserve(false); setLow(event.target.checked); }} />
-                Low data
-              </label>
               {automatic && !lowData && !running && (
-                <button type="button" className="min-h-8 text-primary underline underline-offset-2" onClick={() => setAutomatic(false)}>Cancel auto-start</button>
+                <Button size="sm" onClick={() => setAutomatic(false)}>Cancel auto-start</Button>
               )}
               <span>{running ? formatBytes(state.bytes) + " transferred" : result ? result.consistency :
                 lowData ? "Up to 10 MB of test data" : automatic ? "Starts in " + countdown + "s · May use hundreds of MB" : "May use hundreds of MB"}</span>
@@ -204,7 +199,7 @@ export function SpeedTest() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" aria-expanded={expanded} aria-controls="speed-details" onClick={() => setExpanded(!expanded)}>
+              <Button size="sm" variant="ghost" aria-expanded={expanded} aria-controls="speed-details" onClick={() => { setAutomatic(false); setExpanded(!expanded); }}>
                 {expanded ? "Hide details" : "Details"} <ChevronDown className={expanded ? "rotate-180" : ""} />
               </Button>
               {result && <Button size="sm" onClick={share} aria-live="polite">
@@ -216,6 +211,17 @@ export function SpeedTest() {
         </Surface>
 
         <div id="speed-details" hidden={!expanded} className="space-y-4 lg:col-span-12">
+          <Surface as="div" className="flex items-center justify-between gap-4 px-4 py-3">
+            <div>
+              <p id="data-label" className="text-sm font-medium">Low data</p>
+              <p id="data-note" className="text-xs text-muted-foreground">Limit test payload to 10 MB. Short tests may underestimate speed.</p>
+            </div>
+            <button type="button" role="switch" aria-checked={lowData} aria-labelledby="data-label" aria-describedby="data-note"
+              disabled={running} onClick={() => { setConserve(false); setLow(!lowData); }}
+              className="control-glass group flex h-8 w-14 shrink-0 items-center rounded-full border border-input p-1 aria-checked:bg-primary disabled:opacity-60">
+              <span className="size-5 rounded-full bg-muted-foreground shadow-sm transition-transform group-aria-checked:translate-x-6 group-aria-checked:bg-primary-foreground" />
+            </button>
+          </Surface>
           {expanded && <Surface as="div" pad="md">
             <LiveChart unit={rateUnit} series={state.series} live={live} elapsedMs={state.elapsedMs} />
           </Surface>}

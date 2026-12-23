@@ -19,7 +19,7 @@ Before deploying, set `NEXT_PUBLIC_SITE_URL` to the public origin and rebuild. V
 
 ## How the test works
 
-The standard test starts after four visible seconds and can use hundreds of MB. You can cancel auto-start or select low data. When the browser reports cellular data or data saving, testing defaults to manual low data. Each limited direction reserves at most 5,000,000 payload bytes across all requests, including retries.
+The standard test starts after four visible seconds and can use hundreds of MB. You can cancel auto-start or open Details to pause auto-start and select Low data. When the browser reports cellular data or data saving, testing defaults to manual low data. Each limited direction reserves at most 5,000,000 payload bytes across all requests, including retries.
 
 The browser warms Cloudflare and, outside localhost, the same-origin SpeedShow route. It prefers Cloudflare unless unreachable or at least 400 ms and four times as slow. If a standard test fails before receiving data, one retry prefers the alternate route. The fallback is always limited. Hosting it incurs server requests and bandwidth. The route limits each body to 250,000 bytes and uses per-instance rate limits.
 

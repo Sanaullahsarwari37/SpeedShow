@@ -45,7 +45,7 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
   }, [items]);
 
   return (
-    <ul className="grid grid-cols-3 gap-0.5 rounded-full bg-muted p-1 sm:flex sm:items-center sm:gap-1">
+    <ul className="control-glass grid grid-cols-3 gap-0.5 rounded-full p-1 sm:flex sm:items-center sm:gap-1">
       {items.map((n) => {
         const on = active !== null && n.href.endsWith(`#${active}`);
         return (
@@ -55,7 +55,7 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
               aria-current={on ? "location" : undefined}
               className={cn(
                 "flex min-h-10 items-center justify-center rounded-full px-1 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3 md:px-5 md:text-sm",
-                on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                on ? "btn-liquid" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
               <span>{n.label}</span>

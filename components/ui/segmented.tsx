@@ -57,7 +57,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("inline-flex shrink-0 items-center rounded-control border border-border bg-muted p-0.5", className)}>
+    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("control-glass inline-flex shrink-0 items-center rounded-control border border-border p-0.5", className)}>
       {options.map((o, i) => {
         const on = i === selected;
         const Icon = o.icon;
@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
               "inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
               SIZE[size],
               Icon && o.hideLabel === true && "px-0",
-              on ? "bg-surface text-primary shadow-sm ring-1 ring-primary/30" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              on ? "control-glass bg-accent text-primary ring-1 ring-primary/30" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             {Icon ? <Icon aria-hidden="true" /> : null}

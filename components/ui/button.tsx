@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 
 const VARIANTS = {
   liquid: "btn-liquid",
-  glass: "glass-soft text-foreground hover:bg-accent",
-  ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
-  outline: "border border-border bg-muted text-foreground hover:bg-accent",
-  /** Solid control that sits next to a text field (same edge as the field). */
-  surface: "border border-input bg-surface text-foreground hover:bg-accent",
+  glass: "control-glass border border-border text-foreground hover:bg-accent",
+  ghost: "control-glass text-muted-foreground hover:bg-accent hover:text-foreground",
+  outline: "control-glass border border-border text-foreground hover:bg-accent",
+  /** Glass control that sits next to a text field (same edge as the field). */
+  surface: "control-glass border border-input text-foreground hover:bg-accent",
 } as const;
 
 const SIZES = {

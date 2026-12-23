@@ -105,7 +105,7 @@ export function Instruments({ data, t, wind }: { data: WeatherData; t: (c: numbe
         <IndexMeter title="Air quality · US AQI" value={data.air?.usAqi ?? null} icon="wind" bands={AQI_BANDS} />
       </dl>
       <details className="border-t border-border px-4 sm:px-5">
-        <summary className="cursor-pointer py-3 text-xs font-medium text-primary">More conditions</summary>
+        <summary className="control-glass my-2 w-fit cursor-pointer rounded-control px-3 py-2 text-xs font-medium text-primary">More conditions</summary>
         <dl className="grid grid-cols-2 gap-4 pb-4 text-sm sm:grid-cols-4">
           {extra.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-medium">{value}</dd></div>)}
         </dl>

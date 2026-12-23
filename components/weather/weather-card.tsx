@@ -208,7 +208,7 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
             </div>
           </div>
           <details className="mt-3">
-            <summary className="w-fit cursor-pointer rounded-lg px-1 py-2 text-sm font-medium text-primary">Sun &amp; moon</summary>
+            <summary className="control-glass w-fit cursor-pointer rounded-control px-3 py-2 text-sm font-medium text-primary">Sun &amp; moon</summary>
             <SunMoon s={s} />
           </details>
 
