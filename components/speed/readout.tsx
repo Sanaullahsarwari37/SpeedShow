@@ -46,11 +46,31 @@ interface Props {
   onToggle: () => void;
 }
 
-function Dial({ value, unit, uploading, label }: { value: number | null; unit: RateUnit; uploading: boolean; label: string }) {
+interface DialProps {
+  value: number | null;
+  unit: RateUnit;
+  uploading: boolean;
+  label: string;
+  live: boolean;
+}
+
+function Reading({ value, unit, uploading, label, live }: DialProps) {
+  const eased = useEased(value ?? 0, live && value != null);
+  const rate = formatRate(eased, unit);
+  const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
+  return (
+    <g textAnchor="middle" fill="currentColor">
+      <text x="220" y="146" fontSize="19" fontWeight="500" className="text-muted-foreground">{label}</text>
+      <text x="220" y="230" fontSize={rate.value.length > 5 ? 62 : 78} fontWeight="600" letterSpacing="-3">{value == null ? "—" : rate.value}</text>
+      <text x="220" y="269" fontSize="23" fontWeight="600" fill={ink.from}>{rate.unit}</text>
+      {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="318" fontSize="16" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
+    </g>
+  );
+}
+
+function Dial({ value, unit, uploading, label, live }: DialProps) {
   const id = useSvgId("dial");
-  const eased = useEased(value ?? 0);
-  const fraction = dialFraction(eased, unit);
-  const rate = formatRate(value, unit);
+  const fraction = dialFraction(value ?? 0, unit);
   const ink = uploading ? METRICS.upload.ink : METRICS.download.ink;
   return (
     <svg viewBox="0 0 440 340" className="block h-auto w-full tabular-nums" aria-hidden="true">
@@ -63,14 +83,13 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
       <Scale unit={unit} />
       <g strokeWidth="13" strokeLinecap="round" fill="none">
         <path d={arc} stroke="var(--border)" />
-        {fraction > 0 && <path d={arc} stroke={`url(#${id})`} pathLength="1" strokeDasharray={`${fraction} 1`} />}
+        <path
+          d={arc} stroke={`url(#${id})`} pathLength="1" strokeDasharray="1 1"
+          strokeDashoffset={1 - fraction} opacity={fraction > 0 ? 1 : 0}
+          className={live ? "dial-progress" : undefined}
+        />
       </g>
-      <g textAnchor="middle" fill="currentColor">
-        <text x="220" y="146" fontSize="19" fontWeight="500" className="text-muted-foreground">{label}</text>
-        <text x="220" y="230" fontSize={rate.value.length > 5 ? 62 : 78} fontWeight="600" letterSpacing="-3">{value == null ? "—" : rate.value}</text>
-        <text x="220" y="269" fontSize="23" fontWeight="600" fill={ink.from}>{rate.unit}</text>
-        {rate.unit !== (unit === "bits" ? "Mbps" : "MB/s") && <text x="220" y="318" fontSize="16" className="text-muted-foreground">Scale in {unit === "bits" ? "Mbps" : "MB/s"}</text>}
-      </g>
+      <Reading value={value} unit={unit} uploading={uploading} label={label} live={live} />
     </svg>
   );
 }
@@ -92,7 +111,7 @@ export function SpeedReadout({ state, unit, onIntent, onToggle }: Props) {
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
   return (
     <div className="mx-auto flex w-full max-w-[clamp(16rem,40svh,23rem)] flex-col items-center gap-2 pb-1 sm:gap-4 sm:pb-2">
-      <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
+      <Dial key={phase} live={running} value={value} unit={unit} uploading={uploading} label={label} />
       <Button variant={running ? "outline" : "liquid"}
         onPointerDown={onIntent}
         onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") onIntent(); }}

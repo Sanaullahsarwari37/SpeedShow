@@ -167,7 +167,7 @@ test("offline manual start gives immediate feedback without probing", async ({ p
   expect(probes.get(page)).toEqual([]);
 });
 
-async function runLowDataTest(page, uploadStatus, contentType = "application/octet-stream") {
+async function runLowDataTest(page, uploadStatus, contentType = "application/octet-stream", delay = 0) {
   const transferred = { download: 0, upload: 0 };
   await page.route(edge, async route => {
     const request = route.request();
@@ -178,6 +178,7 @@ async function runLowDataTest(page, uploadStatus, contentType = "application/oct
       return route.fulfill({ status: uploadStatus, headers, contentType });
     }
     const size = Number(new URL(request.url()).searchParams.get("bytes"));
+    if (size && delay) await new Promise(resolve => setTimeout(resolve, delay));
     transferred.download += size;
     return route.fulfill({ headers, body: Buffer.alloc(size), contentType: "application/octet-stream" });
   });
@@ -295,4 +296,36 @@ test("holding Start through the countdown does not turn the click into Stop", as
   await page.mouse.up();
   await expect(button(page, "Stop test")).toBeVisible({ timeout: 800 });
   await button(page, "Stop test").click();
+});
+
+test.describe("mobile motion", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
+
+  test("the live number interpolates between download samples and settles at the final result", async ({ page }) => {
+    await page.addInitScript(() => {
+      const readings = new Set();
+      window.readings = readings;
+      function track() {
+        const dial = document.querySelector(".meter-well svg[viewBox='0 0 440 340']");
+        if (dial?.textContent.includes("Download")) readings.add(dial.querySelector('[y="230"]').textContent);
+        if (!dial?.textContent.includes("Upload")) requestAnimationFrame(track);
+      }
+      requestAnimationFrame(track);
+    });
+    await runLowDataTest(page, 204, "application/octet-stream", 480);
+    const stats = await page.evaluate(() => ({
+      changes: window.readings.size,
+      blurLayers: [...document.querySelectorAll("header *, #test *")].filter(el => getComputedStyle(el).backdropFilter !== "none").length,
+    }));
+    expect(stats.blurLayers).toBe(0);
+    await expect(button(page, "Share")).toBeVisible();
+    expect(stats.changes).toBeGreaterThan(12);
+    const final = await page.locator("#test dl dd").first().textContent();
+    const dial = page.locator(".meter-well svg[viewBox='0 0 440 340']");
+    await expect(dial).toContainText(final.replace(" ", ""));
+    await expect(page.locator(".lens")).toHaveCSS("transition-duration", "0.22s");
+    await page.getByRole("link", { name: "Connection", exact: true }).tap();
+    await expect(page.locator("#network")).toBeInViewport();
+    await expect(page.locator("html")).not.toHaveClass(/js-reveal/);
+  });
 });

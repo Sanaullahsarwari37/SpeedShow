@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Time constant of the easing: ~63 % of the way to the target in this many ms. */
-const EASE_MS = 110;
+const EASE_MS = 95;
+const TEXT_INTERVAL_MS = 1000 / 30;
 
 /**
  * Eases a displayed number towards its target with frame-rate-independent
@@ -11,34 +12,39 @@ const EASE_MS = 110;
  * Use it in the leaf component that shows the number, so only that
  * component re-renders each frame (not the whole page).
  */
-export function useEased(target: number) {
+export function useEased(target: number, live: boolean) {
   const [value, setValue] = useState(target);
   const cur = useRef(target);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!live || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       cur.current = target;
       setValue(target);
       return;
     }
     let raf = 0;
-    let last = performance.now();
+    const start = performance.now();
+    const from = cur.current;
+    let last = start;
     const step = (now: number) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      const d = target - cur.current;
-      if (Math.abs(d) <= Math.max(0.0005, Math.abs(target) * 0.002)) {
+      const elapsed = Math.max(0, now - start);
+      // Use elapsed time even when a phone skips frames. Limit text paints,
+      // while the SVG arc transitions independently at the display rate.
+      if (elapsed >= 480 || Math.abs(target - cur.current) < 0.00005) {
         cur.current = target;
         setValue(target);
         return;
       }
-      cur.current += d * (1 - Math.exp(-dt / EASE_MS));
-      setValue(cur.current);
+      if (now - last >= TEXT_INTERVAL_MS - 1) {
+        last = now;
+        cur.current = target + (from - target) * Math.exp(-elapsed / EASE_MS);
+        setValue(cur.current);
+      }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return value;
+  }, [target, live]);
+  return live ? value : target;
 }
 
 export type Direction = "download" | "upload";

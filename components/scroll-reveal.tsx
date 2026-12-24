@@ -14,7 +14,7 @@ import { useEffect } from "react";
  */
 export function ScrollReveal() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce), (max-width: 767px), (hover: none) and (pointer: coarse)").matches) return;
     const root = document.documentElement;
     root.classList.add("js-reveal");
 
