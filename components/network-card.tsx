@@ -20,7 +20,7 @@ interface Props {
 
 function Cell({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
-    <div className="relative min-w-0 bg-surface/50 py-4 ps-16 pe-5 sm:ps-[4.25rem] sm:pe-6">
+    <div className="relative min-w-0 glass-cell py-4 ps-16 pe-5 sm:ps-[4.25rem] sm:pe-6">
       <dt className="text-xs text-muted-foreground">
         <span className="absolute start-5 top-4 grid size-8 place-items-center rounded-lg bg-accent text-primary sm:start-6">
           <Icon className="size-4" aria-hidden="true" />
@@ -70,7 +70,7 @@ export const NetworkCard = React.memo(function NetworkCard({ data, isLoading, is
           </div>
           <div className="grid grid-cols-1 gap-px border-t border-border bg-muted sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3 bg-surface/50 px-5 py-4 sm:px-6">
+              <div key={i} className="flex items-center gap-3 glass-cell px-5 py-4 sm:px-6">
                 <Skeleton className="size-8 rounded-lg" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-2.5 w-16" />

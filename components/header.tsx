@@ -13,7 +13,7 @@ const NAV = [
 
 export function Header() {
   return (
-    <header className="frosted [@media(min-height:700px)]:sticky top-2 z-30 mx-auto mt-2 w-[calc(100%-1rem)] max-w-[75rem] rounded-[1.65rem] shadow-[var(--card-shadow)] md:top-2 md:mt-2 md:rounded-full">
+    <header className="frosted [@media(min-height:700px)]:sticky top-2 z-30 mx-auto mt-2 w-[calc(100%-1rem)] max-w-[75rem] rounded-[1.65rem] md:top-2 md:mt-2 md:rounded-full">
       <div className="grid px-2 md:px-4 lg:px-6 grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 py-2 md:h-15 md:grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" className="min-[360px]:ml-1 flex w-fit items-center gap-1 min-[360px]:gap-2 rounded-full" aria-label={siteConfig.name + " home"}>
           <LogoMark id="hdr" className="size-8 md:size-9" />
@@ -22,7 +22,7 @@ export function Header() {
         <nav aria-label="Primary" className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-center">
           <NavLinks items={NAV} />
         </nav>
-        <ThemeSwitch className="justify-self-end rounded-full [&_button]:rounded-full" />
+        <ThemeSwitch className="justify-self-end" />
       </div>
     </header>
   );

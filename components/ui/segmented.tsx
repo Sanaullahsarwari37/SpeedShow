@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { LucideIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { cn, cssVars } from "@/lib/utils";
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -26,11 +26,12 @@ interface Props<T extends string> {
   kind?: "radio" | "tabs";
   idFor?: (value: T) => string;
   panelId?: string;
-  size?: "sm" | "md";
+  size?: keyof typeof SIZE;
   className?: string;
 }
 
 const SIZE = {
+  lens: "relative size-10 rounded-full [&_svg]:size-[1.125rem]",
   sm: "min-h-8 min-w-8 px-2.5 text-xs [&_svg]:size-3.5",
   md: "min-h-8 min-w-8 px-3 text-xs [&_svg]:size-3.5",
 } as const;
@@ -40,6 +41,7 @@ const SIZE = {
  * Roving tab stop: Tab enters on the selected segment, arrow keys / Home / End move and select.
  */
 export function SegmentedControl<T extends string>({ options, value, onChange, label, kind = "radio", idFor, panelId, size = "sm", className }: Props<T>) {
+  const lens = size === "lens";
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const selected = options.findIndex((o) => o.value === value);
   const tabStop = selected === -1 ? 0 : selected;
@@ -57,7 +59,10 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   };
 
   return (
-    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("control-glass inline-flex shrink-0 items-center rounded-control border border-border p-0.5", className)}>
+    <div role={kind === "tabs" ? "tablist" : "radiogroup"} aria-label={label} className={cn("inline-flex shrink-0 items-center border border-border", lens ? "lens-track" : "control-glass rounded-control p-0.5", className)}>
+      {lens && selected >= 0 && (
+        <span aria-hidden="true" className="lens" style={cssVars({ "--offset": selected * 100 + "%" })} />
+      )}
       {options.map((o, i) => {
         const on = i === selected;
         const Icon = o.icon;
@@ -82,6 +87,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
               "inline-flex max-sm:min-h-10 max-sm:min-w-10 items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
               SIZE[size],
               Icon && o.hideLabel === true && "px-0",
+              lens ? (on ? "text-primary" : "text-muted-foreground hover:text-foreground") :
               on ? "control-glass bg-accent text-primary ring-1 ring-primary/30" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

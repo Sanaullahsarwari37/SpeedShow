@@ -35,7 +35,7 @@ export function WeatherBodySkeleton() {
       <CardShell className="lg:col-span-12">
         <div className="grid grid-cols-2 gap-px bg-border">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3 bg-[var(--surface)] px-4 py-4">
+            <div key={i} className="flex items-center gap-3 glass-cell px-4 py-4">
               <Skeleton className="size-12 shrink-0 rounded-control" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-3 w-14" />

@@ -11,7 +11,7 @@ import { formatClock, formatMinutes } from "@/lib/format";
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="min-w-0 bg-[var(--surface)] px-3 py-3 sm:px-4">
+    <div className="min-w-0 glass-cell px-3 py-3 sm:px-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-base font-semibold tracking-tight tabular-nums">{value}</dd>
       {note ? <dd className="text-pretty text-xs text-muted-foreground" data-tip={note}>{note}</dd> : null}
@@ -44,7 +44,7 @@ export function SunMoon({ s }: { s: SunState }) {
           {s.polar && <p className="mt-2 text-xs text-muted-foreground">{s.next}</p>}
         </div>
         <div className="min-w-0 border-t border-border md:border-t-0 md:border-l">
-          <dl className="grid grid-cols-2 gap-px border-b border-border bg-border sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-px border-b border-border bg-muted sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3">
             <Stat
               label="Daylight"
               value={s.daylight != null ? formatMinutes(s.daylight) : "—"}

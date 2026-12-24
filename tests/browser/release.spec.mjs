@@ -27,16 +27,56 @@ async function open(page, path = "/") {
   await expect(page.locator("#network")).toContainText(network.org);
 }
 
+test("the glass selector follows system changes only in System mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await open(page, "/#network");
+  const rail = page.getByRole("radiogroup", { name: "Colour theme" });
+  const system = rail.getByRole("radio", { name: "System mode" });
+  const root = page.locator("html");
+  await expect(rail.getByRole("radio")).toHaveCount(3);
+  await expect(system).toBeChecked();
+  await expect(root).toHaveClass(/dark/);
+  const expectLensAligned = async () => {
+    const selected = await rail.getByRole("radio", { checked: true }).boundingBox();
+    const lens = await rail.locator(".lens").boundingBox();
+    expect(Math.abs(lens.x - selected.x)).toBeLessThan(1);
+    expect(Math.abs(lens.y - selected.y)).toBeLessThan(1);
+  };
+  await expectLensAligned();
+  await system.press("ArrowRight");
+  await expect(rail.getByRole("radio", { name: "Light mode" })).toBeChecked();
+  await expect(root).toHaveClass(/light/);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(root).toHaveClass(/light/);
+  await page.setViewportSize({ width: 320, height: 730 });
+  await expectLensAligned();
+  await page.getByRole("link", { name: "Speed test", exact: true }).click();
+  await expect.poll(async () => {
+    const header = await page.locator("header").boundingBox();
+    const title = await page.locator("h1").boundingBox();
+    return title.y - header.y - header.height;
+  }).toBeGreaterThan(0);
+  await rail.getByRole("radio", { name: "Dark mode" }).click();
+  await expectLensAligned();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await system.click();
+  await expect(root).toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveClass(/light/);
+  await expect(system).toBeChecked();
+});
+
 test("mobile theme, speed units and low-data preference survive reload", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ colorScheme: "light" });
   await open(page);
   await button(page, "Details").click();
   await page.getByRole("switch", { name: "Low data" }).click();
-  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await page.getByRole("radio", { name: "Dark mode" }).click();
   await page.getByRole("radio", { name: "MB/s" }).click();
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Dark mode" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Dark mode" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "MB/s" })).toBeChecked();
   await expect(page.locator(".meter-well")).toContainText("Up to 10 MB");
   for (const width of [320, 390, 768, 1440]) {

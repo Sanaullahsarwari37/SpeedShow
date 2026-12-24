@@ -86,14 +86,14 @@ const HELP = {
 
 export function SpeedSummary({ state, unit }: { state: TestState; unit: RateUnit }) {
   return (
-    <dl className="grid grid-cols-2 gap-px border-y border-border bg-border sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-2 border-y border-border p-2 sm:gap-3 sm:p-3 sm:grid-cols-4">
       {(["download", "upload", "ping", "jitter"] as const).map((key) => {
         const metric = METRICS[key];
         const speed = key === "download" || key === "upload";
         const unavailable = state.phase === "partial" && key === "upload";
         const value = state[key === "ping" ? "latency" : key];
         return (
-          <div key={key} className="min-w-0 bg-surface px-1 py-2 text-center sm:py-3">
+          <div key={key} className="min-w-0 inset-glass px-1 py-2 text-center sm:py-3">
             <dt className={cn(LABEL, "justify-center gap-1 max-[380px]:gap-0.5")}>
               <metric.icon className={cn("size-4 shrink-0 sm:size-5", metric.text)} aria-hidden="true" />
               {metric.label}
