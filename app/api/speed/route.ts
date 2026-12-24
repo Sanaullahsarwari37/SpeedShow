@@ -16,7 +16,9 @@ function guard(req: Request) {
 export function GET(req: Request) {
   const denied = guard(req);
   if (denied) return denied;
-  const bytes = Number(new URL(req.url).searchParams.get("bytes"));
+  const raw = new URL(req.url).searchParams.get("bytes");
+  if (raw == null || !/^\d+$/.test(raw)) return new Response(null, { status: 400 });
+  const bytes = Number(raw);
   if (!Number.isInteger(bytes) || bytes < 0 || bytes > EDGE_CHUNK) return new Response(null, { status: 400 });
   return new Response(payload.subarray(0, bytes), { headers });
 }

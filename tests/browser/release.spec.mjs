@@ -1,0 +1,196 @@
+import { expect, test } from "@playwright/test";
+
+const network = {
+  ip: "2001:db8:1234:5678:9abc:deff:aaaa:bbbb", version: 6,
+  city: "Kabul", country: "Afghanistan", latitude: 34.53, longitude: 69.17,
+  org: "Example network", timezone: "Asia/Kabul", source: "test",
+  vpn: { detected: false, reasons: [] },
+};
+const edge = "https://speed.cloudflare.com/**";
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const probes = new WeakMap();
+
+test.beforeEach(async ({ page }) => {
+  // Never run a real bandwidth test or send CI location data to a provider.
+  probes.set(page, []);
+  page.on("request", request => {
+    if (request.url().startsWith("https://speed.cloudflare.com/")) probes.get(page).push(request.url());
+  });
+  await page.route(edge, route => route.abort());
+  await page.route("**/api/network", route => route.fulfill({ json: network }));
+  await page.route("**/api/weather?*", route => route.fulfill({ status: 502, json: { error: "Unavailable" } }));
+  await page.route("**/api/geocode?*", route => route.fulfill({ json: { results: [] } }));
+});
+
+async function open(page, path = "/") {
+  await page.goto(path);
+  await expect(page.locator("#network")).toContainText(network.org);
+}
+
+test("mobile theme, speed units and low-data preference survive reload", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await open(page);
+  await button(page, "Details").click();
+  await page.getByRole("switch", { name: "Low data" }).click();
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await page.getByRole("radio", { name: "MB/s" }).click();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Dark mode" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "MB/s" })).toBeChecked();
+  await expect(page.locator(".meter-well")).toContainText("Up to 10 MB");
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const overflow = await page.locator("header, header a, header button, #test dt, #network dd").evaluateAll(
+      nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 2 ||
+        n.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map(n => n.outerHTML.slice(0, 80))
+    );
+    expect(overflow).toEqual([]);
+    const dial = await page.locator(".meter-well svg[viewBox='0 0 440 340']").boundingBox();
+    const start = await button(page, "Start test").boundingBox();
+    expect(start.y).toBeGreaterThanOrEqual(dial.y + dial.height);
+  }
+});
+
+test("network deep link masks IPv6 and preserves details after a failed refresh", async ({ page }) => {
+  await open(page, "/#network");
+  const card = page.locator("#network");
+  await expect(card).not.toContainText(network.ip);
+  await button(page, "Show IP address").click();
+  await expect(card).toContainText(network.ip);
+  await page.route("**/api/network", route => route.fulfill({ status: 502, json: { error: "Unavailable" } }));
+  await button(page, "Refresh connection details").click();
+  await expect(card).toContainText("last known connection");
+  await expect(card).not.toContainText(network.ip);
+  await expect(button(page, "Cancel auto-start")).toHaveCount(0);
+  expect(probes.get(page)).toEqual([]);
+});
+
+test("weather link recovers from an outage and opens the sky chart on demand", async ({ page }) => {
+  await open(page, "/#weather");
+  const weather = page.locator("#weather");
+  await expect(weather).toContainText("Weather isn't loading");
+  await page.route("**/api/weather?*", route => {
+    const now = new Date();
+    const time = new Date(now.getTime() + 16200000).toISOString().slice(0, 16);
+    return route.fulfill({ json: {
+      latitude: network.latitude, longitude: network.longitude, timezone: network.timezone, utcOffsetSec: 16200,
+      updatedAt: now.toISOString(), daily: [], hourly: [], nowcast: [], air: null,
+      current: { time, temp: 4, code: 71, isDay: true, humidity: 80, windKmh: 5, windDir: 90, pressure: 1012, cloudCover: 90 },
+    } });
+  });
+  await weather.getByRole("button", { name: "Try again" }).click();
+  await expect(weather).toContainText("Kabul");
+  const chart = weather.getByRole("img", { name: /^Sun and moon today/ });
+  await expect(chart).toHaveCount(0);
+  await weather.getByText("Sun & moon", { exact: true }).click();
+  await expect(chart).toBeVisible();
+  await expect(button(page, "Cancel auto-start")).toHaveCount(0);
+  expect(probes.get(page)).toEqual([]);
+});
+
+test("switching to cellular during the countdown cancels the full transfer", async ({ page }) => {
+  await page.addInitScript(() => {
+    const link = Object.assign(new EventTarget(), { type: "wifi", saveData: false });
+    Object.defineProperty(navigator, "connection", { value: link, configurable: true });
+  });
+  await open(page);
+  await expect(button(page, "Cancel auto-start")).toBeVisible();
+  await page.evaluate(() => {
+    navigator.connection.type = "cellular";
+    navigator.connection.dispatchEvent(new Event("change"));
+  });
+  await expect(page.locator(".meter-well")).toContainText("Up to 10 MB");
+  // Exercise the entire original four-second countdown, not just its label.
+  await page.waitForTimeout(4300);
+  expect(probes.get(page)).toEqual([]);
+});
+
+test("offline manual start gives immediate feedback without probing", async ({ page, context }) => {
+  await open(page, "/#network");
+  await context.setOffline(true);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await button(page, "Start test").click();
+  await expect(page.locator("#test").getByRole("alert")).toContainText("offline");
+  expect(probes.get(page)).toEqual([]);
+});
+
+async function runLowDataTest(page, uploadStatus) {
+  const transferred = { download: 0, upload: 0 };
+  await page.route(edge, async route => {
+    const request = route.request();
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, OPTIONS" };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (request.method() === "POST") {
+      transferred.upload += request.postDataBuffer().length;
+      return route.fulfill({ status: uploadStatus, headers });
+    }
+    const size = Number(new URL(request.url()).searchParams.get("bytes"));
+    transferred.download += size;
+    return route.fulfill({ headers, body: Buffer.alloc(size), contentType: "application/octet-stream" });
+  });
+  await open(page, "/#network");
+  await button(page, "Details").click();
+  await page.getByRole("switch", { name: "Low data" }).click();
+  await button(page, "Start test").click();
+  await expect(button(page, "Test again")).toBeVisible({ timeout: 20000 });
+  return transferred;
+}
+
+test("a low-data run completes inside the per-direction budgets", async ({ page }) => {
+  const transferred = await runLowDataTest(page, 204);
+  await expect(button(page, "Share")).toBeVisible({ timeout: 20000 });
+  for (const bytes of Object.values(transferred)) {
+    expect(bytes).toBeGreaterThan(0);
+    expect(bytes).toBeLessThanOrEqual(5_000_000);
+  }
+});
+
+test("failed uploads keep the download without publishing a complete result", async ({ page }) => {
+  const { upload } = await runLowDataTest(page, 503);
+  expect(upload).toBeGreaterThan(0);
+  expect(upload).toBeLessThanOrEqual(5_000_000);
+  await expect(page.locator("#test dl").first()).toContainText(/Download.*\d.*bps/);
+  await expect(page.locator("#test dl").first()).toContainText("Unavailable");
+  await expect(button(page, "Share")).toHaveCount(0);
+});
+
+test("keyboard focus opens metric help and Escape dismisses it", async ({ page }) => {
+  await open(page, "/#network");
+  await button(page, "About Download").focus();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "About Upload")).toBeFocused();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+});
+
+test("published pages have a single heading and consistent canonical URLs", async ({ page }) => {
+  for (const path of ["/", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    if (process.env.NEXT_PUBLIC_SITE_URL) {
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+      expect(new URL(canonical).href).toBe(new URL(path, process.env.NEXT_PUBLIC_SITE_URL).href);
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
+    }
+  }
+  const missing = await page.goto("/missing-release-test-page");
+  expect(missing.status()).toBe(404);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+});
+
+test("fallback API accepts zero-byte probes and bounds transfers", async ({ request }) => {
+  const headers = { "Sec-Fetch-Site": "same-origin", "X-SpeedShow": "1" };
+  for (const query of ["", "?bytes=-1", "?bytes=250001", "?bytes="]) {
+    expect((await request.get("/api/speed" + query, { headers })).status()).toBe(400);
+  }
+  for (const bytes of [0, 250000]) {
+    const res = await request.get("/api/speed?bytes=" + bytes, { headers });
+    expect(res.status()).toBe(200);
+    expect((await res.body()).length).toBe(bytes);
+    expect(res.headers()["cache-control"]).toContain("no-store");
+  }
+  const upload = await request.post("/api/speed", { headers, data: Buffer.alloc(1024) });
+  expect(upload.status()).toBe(204);
+});

@@ -1,6 +1,6 @@
 # SpeedShow by TalkNest
 
-A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) in a modern dark design: calibrated speed dial, live throughput chart and sky weather card. It combines download and upload tests with live local time, weather and connection details.
+A fast, private internet speed test (Next.js 16, App Router, Tailwind CSS 4) with light, dark and system themes, a speed dial, a live throughput chart and local weather. It combines download and upload tests with live local time, weather and connection details.
 
 **Measures:** download, upload, idle latency, jitter and **loaded latency** (bufferbloat), with a live trace.
 **Also shows:** public IP, ISP + ASN, location, a live local clock for any city, weather (now, hourly temperature / precipitation / wind tabs, 10 days), a plain-language rain outlook, UV, air quality, sun position and moon phase.
@@ -16,6 +16,20 @@ npm run build && npm start
 Node 20.9+. Set `NEXT_PUBLIC_SITE_URL=https://your-domain.com` in production (canonical URLs, sitemap, Open Graph).
 
 Before deploying, set `NEXT_PUBLIC_SITE_URL` to the public origin and rebuild. Vercel can supply `VERCEL_PROJECT_PRODUCTION_URL` automatically. With no configured origin the app omits absolute canonical links, structured data and sitemap entries to avoid publishing localhost URLs. Vercel previews request no indexing.
+
+## Release checks
+
+Use Node 24 for the complete suite. Set `NEXT_PUBLIC_SITE_URL` to the public origin before running to include the canonical URL assertions.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run check:release
+```
+
+This runs TypeScript checks, unit tests, a production build and Playwright. To use an existing Chrome installation, set `PLAYWRIGHT_CHANNEL=chrome` instead of installing Chromium. To rerun the browser suite against an existing build, use `npm run test:browser`. Keep port 3398 free for the local server.
+
+GitHub Actions runs the suite on pull requests and pushes to main. Browser tests simulate network, weather and bandwidth responses and exercise the local fallback API directly. They verify behavior and payload limits. Live ISP throughput and production deployment health require separate checks.
 
 ## How the test works
 
@@ -54,22 +68,22 @@ Forecast and air quality are fetched together. Concurrent requests for the same 
 
 - Native scrolling respects reduced motion and offsets section links for the sticky header.
 - **Scroll reveals:** add `data-reveal` (one block) or `data-reveal="stagger"` (children follow one by one). `components/scroll-reveal.tsx` uses one IntersectionObserver and picks up late content. Content is only hidden once JS runs, so it stays visible without JS and to search engines.
-- **Entrance & live numbers:** the test section builds in stages (`rise-in` with `--d` delays); download stays visible during upload, with further metrics under Details. numbers ease with frame-rate-independent smoothing; a hairline in the header tracks scroll progress (CSS scroll timeline).
+- The speed readout uses frame-rate-independent smoothing. The download result stays visible during upload.
 - All motion is off with `prefers-reduced-motion`.
 
 ## SEO
 
-Metadata API (title ≈60 chars, description ≈155), canonical URLs, Open Graph + Twitter images, `sitemap.ts`, `robots.ts`, manifest, JSON-LD (Organization, WebSite, WebApplication, BreadcrumbList on /privacy), server-rendered guide content, semantic headings, `next/font` via Geist.
+Metadata API (title ≈60 chars, description ≈155), canonical URLs, Open Graph + Twitter images, `sitemap.ts`, `robots.ts`, manifest, JSON-LD (Organization, WebSite, WebPage, WebApplication, BreadcrumbList on /privacy), semantic headings, `next/font` via Geist.
 
 ## Project layout
 
 ```
 app/                 pages (/, /privacy), API (/api/network|weather|geocode|speed), SEO files, OG image
 components/
-  ui/                button, surface (+ header), primitives (chip, icon tile, section heading, live dot, skeleton)
+  ui/                button, surface (+ header), primitives (chip, skeleton)
   speed/             speed-test (orchestrator), readout, result-tiles, live-chart
-  weather/           weather-card, sky, instruments, panels (hourly, sun & moon, 7-day), place-search, use-sun
-  network-card, local-time, guide, header, footer
+  weather/           weather-section, weather-card, forecast, sky, instruments, panels, place-search, use-sun
+  network-card, local-time, header, footer
 hooks/               use-speed-test, use-live (eased value + chart samples), use-now (shared tickers),
                      use-stored (localStorage state), use-queries, use-ui (svg ids, copy feedback)
 lib/                 theme (metric labels/colours/tones), svg (chart paths), speedtest engine,
@@ -80,9 +94,8 @@ lib/                 theme (metric labels/colours/tones), svg (chart paths), spe
 
 - **Metric colors and icons** (`lib/theme.ts`): label, icon and colours for download, upload, ping, loaded ping and jitter. The readout, tiles and chart all read from it.
 - **Brand mark** (`lib/brand.ts`): one definition of the gauge logo. `<LogoMark>`, `app/icon.svg` (generated from `markSvg()`), the Apple icon, the PWA icons (`/pwa-icon/192|512|maskable`, rendered at build time) and the social card all use it. No hand-made PNGs.
-- **Dark only**: one token set at the top of `app/globals.css` (no theme toggle, no `next-themes`).
+- The theme switch follows the device by default. Manual light or dark overrides are stored in the browser.
 - **Surfaces** are Tailwind 4 utilities in `app/globals.css`: `glass` (cards), `tile` (weather overlay), `glass-soft`. Radius scale: `--radius-panel` and `--radius-tile`.
-- **`<Surface>` + `<SurfaceHeader>`** render every card the same way; `<SectionHeading>`, `<Chip>`, `<IconTile>` cover the repeated bits.
 
 Brand copy: `lib/site.ts`. Colours: tokens at the top of `app/globals.css`.
 

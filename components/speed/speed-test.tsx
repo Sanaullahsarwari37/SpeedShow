@@ -44,6 +44,10 @@ const isRateUnit = (v: unknown): v is RateUnit => v === "bits" || v === "bytes";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
+type BrowserConnection = EventTarget & { saveData?: boolean; type?: string };
+const connection = () => (navigator as Navigator & { connection?: BrowserConnection }).connection;
+const metered = (link?: BrowserConnection) => link?.saveData === true || link?.type === "cellular";
+
 export function SpeedTest() {
   const network = useNetworkInfo();
   const [place, setPlace] = useStoredState<GeoPlace | null>("speedshow:weather-place", null, isPlace);
@@ -69,11 +73,20 @@ export function SpeedTest() {
   const [countdown, setCountdown] = React.useState(AUTO_DELAY / 1000);
   const lowData = savedLow || conserve;
   React.useEffect(() => {
-    const link = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
-    if (link?.saveData || link?.type === "cellular") {
-      setConserve(true);
-      setAutomatic(false);
-    }
+    const link = connection();
+    let previous = false;
+    const sync = () => {
+      const current = metered(link);
+      // Throughput changes also emit "change". Respect a manual override until
+      // the connection actually switches back to a metered link.
+      if (current === previous) return;
+      previous = current;
+      setConserve(current);
+      if (current) setAutomatic(false);
+    };
+    sync();
+    link?.addEventListener("change", sync);
+    return () => link?.removeEventListener("change", sync);
   }, []);
   React.useEffect(() => {
     if (!ready || !automatic || lowData || running) return;
@@ -102,6 +115,10 @@ export function SpeedTest() {
         const bounds = testSection.current?.getBoundingClientRect();
         if (document.hidden || !navigator.onLine || !bounds || bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
         if (document.activeElement?.closest("#weather, #network")) return;
+        if (metered(connection())) {
+          setConserve(true);
+          return;
+        }
         void start(false);
       }, 250);
     };

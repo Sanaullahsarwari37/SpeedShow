@@ -87,6 +87,10 @@ export function useSpeedTest({ onComplete, onNetworkChange }: Options = {}) {
 
   const start = useCallback(async (lowData = false) => {
     if (ctrlRef.current) return;
+    if (!navigator.onLine) {
+      setState({ ...EMPTY, phase: "error", error: "You're offline. Reconnect and try again." });
+      return;
+    }
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setState({ ...EMPTY, phase: "latency", running: true });
