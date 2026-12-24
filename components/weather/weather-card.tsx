@@ -147,10 +147,10 @@ export default function WeatherCard({ data: raw, isLoading, isError, isFetching,
               className="sky-panel relative isolate flex min-h-[18rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-white/10 p-4 text-white sm:p-5 lg:col-span-6"
               style={{ background: `linear-gradient(180deg, ${c1} 0%, ${c2} 52%, ${c3} 100%)` }}
             >
-              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} peak={s.peak} />
+              <Sky kind={desc.kind} part={s.part} sun={s.sun} night={s.moonSky} moon={s.moon.fraction} windKmh={c.windKmh} direction={c.windDir} cover={c.cloudCover} intensity={desc.intensity} sunElevation={s.sunElevation} moonElevation={s.moonElevation} />
               <p className="relative z-10 flex items-center gap-2 text-lg font-semibold tracking-tight text-white">
                 {!precise ? <MapPin className="size-4 shrink-0" aria-hidden="true" /> : <Navigation className="size-4 shrink-0" aria-hidden="true" />}
-                <span className="min-w-0 truncate" data-tip={placeLabel}>{placeLabel}</span>
+                <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]" data-tip={placeLabel}>{placeLabel}</span>
                 {!custom && <Chip tone="sky" className="ms-1">Approximate</Chip>}
               </p>
               <div className="relative z-10 mt-1">

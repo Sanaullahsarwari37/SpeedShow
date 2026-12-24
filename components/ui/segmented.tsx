@@ -79,7 +79,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
+              "inline-flex max-sm:min-h-10 max-sm:min-w-10 items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 select-none [&_svg]:shrink-0",
               SIZE[size],
               Icon && o.hideLabel === true && "px-0",
               on ? "control-glass bg-accent text-primary ring-1 ring-primary/30" : "text-muted-foreground hover:bg-accent hover:text-foreground",

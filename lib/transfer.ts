@@ -15,12 +15,18 @@ export class TransferEstimate {
   }
 
   confirm(status: number, size: number, elapsedMs?: number) {
-    if (status < 200 || status >= 300) return false;
+    if (!Number.isInteger(status) || status < 200 || status >= 300 || !Number.isSafeInteger(size) || size <= 0) return false;
+    if (elapsedMs != null && (!Number.isFinite(elapsedMs) || elapsedMs < (this.lastAckMs ?? 0))) return false;
     this.confirmed += size;
     if (elapsedMs != null) {
       this.lastAckMs = elapsedMs;
       this.firstDataMs ??= elapsedMs;
-      if (elapsedMs - this.firstDataMs >= 1000) this.baseline ??= { ms: elapsedMs, bytes: this.confirmed };
+      // Parallel requests can finish in the same frame. Exclude the entire
+      // initial burst so it cannot inflate the post-ramp rate.
+      if (elapsedMs - this.firstDataMs >= 1000) {
+        this.baseline ??= { ms: elapsedMs, bytes: this.confirmed };
+        if (elapsedMs - this.baseline.ms < 16) this.baseline.bytes = this.confirmed;
+      }
     }
     return true;
   }

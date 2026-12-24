@@ -14,8 +14,8 @@ export class PayloadBudget {
   }
 }
 
-export function streamTarget(mbps: number, limited: boolean) {
-  if (limited) return 3;
+export function streamTarget(mbps: number, limited: boolean, upload = false) {
+  if (limited || (upload && mbps >= 2 && mbps < 10)) return 3;
   return mbps < 2 ? 1 : mbps < 10 ? 2 : mbps < 40 ? 4 : mbps < 150 ? 6 : 8;
 }
 

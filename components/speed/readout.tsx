@@ -90,7 +90,7 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   const action = running ? "Stop test" : phase === "idle" ? "Start test" : "Test again";
   const Icon = running ? Square : phase === "idle" ? Play : RotateCcw;
   return (
-    <div className="mx-auto flex w-full max-w-[23rem] [@media(max-height:700px)]:max-w-[19rem] flex-col items-center gap-4 pb-2">
+    <div className="mx-auto flex w-full max-w-[clamp(16rem,40svh,23rem)] flex-col items-center gap-2 pb-1 sm:gap-4 sm:pb-2">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
       <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 rounded-full px-6 text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}

@@ -126,3 +126,15 @@ test("a flat cumulative estimate cannot hide a recent slowdown", () => {
   assert.equal(flow.matches(5000, 4000000, 8), false);
   assert.equal(flow.matches(7000, 4000000, 8), false);
 });
+
+test("parallel upload acknowledgements exclude the complete warm-up burst", () => {
+  const up = new TransferEstimate("upload");
+  for (const t of [100, 1100, 1105, 1110]) up.confirm(204, 100000, t);
+  assert.equal(up.confirm(204, 100000, 500), false);
+  assert.equal(up.confirm(200, NaN, 1150), false);
+  assert.equal(up.confirm(NaN, 100000, 1200), false);
+  up.confirm(200, 500000, 2100);
+  assert.equal(up.sample(2100, 0), 4);
+  assert.equal(streamTarget(4, false, true), 3);
+  assert.equal(streamTarget(4, false), 2);
+});

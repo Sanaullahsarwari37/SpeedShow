@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import { useNow } from "@/hooks/use-now";
-import { moonAltitude, moonPhase, SUN_ELEVATION, sunDay } from "@/lib/astro";
+import { moonAltitude, moonPhase, SUN_ELEVATION, sunAltitude, sunDay } from "@/lib/astro";
 import { formatClock, formatMinutes, formatZoned, isoMinutes, zonedMinutes, zonedParts } from "@/lib/format";
 import type { WeatherData, WeatherDay } from "@/lib/types";
 import { dayPart } from "@/lib/weather";
@@ -128,6 +128,8 @@ export function useSunState(data: WeatherData | undefined, includeEvents: boolea
       /** Solar noon (local minutes) and the sun's highest elevation today. */
       noon: local(astro.noon),
       peak: astro.peak,
+      sunElevation: sunAltitude(at, lat, lon),
+      moonElevation: moonAltitude(at, lat, lon),
       /** Sun below 6°: morning golden hour ends at `up`, evening one starts at `down`. */
       golden: between(SUN_ELEVATION.golden),
       /** Civil twilight: first light (`up`) and dark (`down`). */

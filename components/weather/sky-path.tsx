@@ -1,7 +1,8 @@
+import { useMemo, useState } from "react";
 import { MoonGlyph } from "@/components/weather/sky";
 import type { SunState } from "@/components/weather/use-sun";
 import { useSvgId } from "@/hooks/use-ui";
-import { moonAltitude, sunAltitude } from "@/lib/astro";
+import { moonAltitude, moonPhase, sunAltitude } from "@/lib/astro";
 import { formatClock } from "@/lib/format";
 
 /**
@@ -75,27 +76,33 @@ function altitudeLabel(body: "Sun" | "Moon", alt: number) {
 
 export function SkyPath({ s }: { s: SunState }) {
   const id = useSvgId("sky");
-  const at = (t: number) => s.midnight + t * 60_000;
-  const samples = Array.from({ length: DAY / STEP + 1 }, (_, i) => i * STEP);
-  // Apparent altitude: the sun's rise/set happens at −0.833° (refraction + disc), so shift it to 0.
-  const sunAlts = samples.map((t) => sunAltitude(at(t), s.lat, s.lon) + 0.833);
-  const moonAlts = samples.map((t) => moonAltitude(at(t), s.lat, s.lon) + 0.833);
+  const [preview, setPreview] = useState<number | null>(null);
+  const { midnight, lat, lon } = s;
+  const { x, y, sunLine, moonLine } = useMemo(() => {
+    const at = (t: number) => midnight + t * 60_000;
+    const samples = Array.from({ length: DAY / STEP + 1 }, (_, i) => i * STEP);
+    // Apparent altitude: the sun's rise/set happens at −0.833° (refraction + disc), so shift it to 0.
+    const sunAlts = samples.map((t) => sunAltitude(at(t), lat, lon) + 0.833);
+    const moonAlts = samples.map((t) => moonAltitude(at(t), lat, lon) + 0.833);
 
-  const now = s.minutes;
-  const sunNow = sunAltitude(at(now), s.lat, s.lon) + 0.833;
-  const moonNow = moonAltitude(at(now), s.lat, s.lon) + 0.833;
+    // One scale for both bodies (true proportions), squeezed below the horizon only if it would not fit.
+    const high = Math.max(20, ...sunAlts, ...moonAlts);
+    const low = Math.min(...sunAlts, ...moonAlts);
+    const up = (HY - 14) / high;
+    const down = Math.min(up, (H - HY - 6) / Math.max(1, -low));
+    const x = (t: number) => (t / DAY) * W;
+    const y = (a: number) => (a >= 0 ? HY - a * up : HY - a * down);
+    const line = (alts: number[]) => samples.map((t, i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(alts[i]).toFixed(1)}`).join("");
+    const sunLine = line(sunAlts);
+    const moonLine = line(moonAlts);
+    return { x, y, sunLine, moonLine };
+  }, [midnight, lat, lon]);
 
-  // One scale for both bodies (true proportions), squeezed below the horizon only if it would not fit.
-  const high = Math.max(20, ...sunAlts, ...moonAlts);
-  const low = Math.min(...sunAlts, ...moonAlts);
-  const up = (HY - 14) / high;
-  const down = Math.min(up, (H - HY - 6) / Math.max(1, -low));
-  const x = (t: number) => (t / DAY) * W;
-  const y = (a: number) => (a >= 0 ? HY - a * up : HY - a * down);
-  const line = (alts: number[]) => samples.map((t, i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(alts[i]).toFixed(1)}`).join("");
-  const sunLine = line(sunAlts);
-  const moonLine = line(moonAlts);
-
+  const now = preview ?? s.minutes;
+  const time = midnight + now * 60_000;
+  const phase = moonPhase(time);
+  const sunNow = sunAltitude(time, lat, lon) + 0.833;
+  const moonNow = moonAltitude(time, lat, lon) + 0.833;
   const sx = Math.min(W - 6, Math.max(6, x(now)));
   const sy = y(sunNow);
   const my = y(moonNow);
@@ -122,7 +129,7 @@ export function SkyPath({ s }: { s: SunState }) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         role="img"
-        aria-label={`Sun and moon today. ${altitudeLabel("Sun", sunNow)}${s.rise != null && s.set != null ? `; sunrise ${formatClock(s.rise)}, sunset ${formatClock(s.set)}` : ""}. ${altitudeLabel("Moon", moonNow)}, ${s.moon.name.toLowerCase()}. ${s.next}.`}
+        aria-label={`Sun and moon today. ${formatClock(now)}. ${altitudeLabel("Sun", sunNow)}${s.rise != null && s.set != null ? `; sunrise ${formatClock(s.rise)}, sunset ${formatClock(s.set)}` : ""}. ${altitudeLabel("Moon", moonNow)}, ${phase.name.toLowerCase()}.`}
       >
         <defs>
           <linearGradient id={`${id}sky`} x1="0" x2="0" y1="0" y2="1">
@@ -156,7 +163,7 @@ export function SkyPath({ s }: { s: SunState }) {
             <stop offset="1" stopColor={lerp("#ffb26b", "#ffe9a3", lowSun)} />
           </radialGradient>
           <radialGradient id={`${id}moonglow`}>
-            <stop offset="0" stopColor="#e0e7ff" stopOpacity={0.35 + s.moon.illumination * 0.3} />
+            <stop offset="0" stopColor="#e0e7ff" stopOpacity={0.35 + phase.illumination * 0.3} />
             <stop offset="1" stopColor="#e0e7ff" stopOpacity="0" />
           </radialGradient>
           <clipPath id={`${id}frame`}>
@@ -206,6 +213,8 @@ export function SkyPath({ s }: { s: SunState }) {
           </g>
 
           {/* Land: a hazy ridge on the horizon, then the ground */}
+          <path d="M0 90l19 5 16 -7 8 3 12 -6 27 10 13 -3 16 6 18 -4 12 4 32 4 34 -7 11 2 31 -10 13 6 14 -4 19 6 28 -12 15 7 12 -3 10 5V106H0Z"
+            fill={lerp(horizon, "#152338", 0.31)} />
           <path d={RIDGE} fill={lerp(horizon, "#0b0f16", 0.6)} />
           <rect x="0" y={HY} width={W} height={H - HY} fill={`url(#${id}gnd)`} />
           <line x1="0" x2={W} y1={HY} y2={HY} stroke="#fff" strokeOpacity="0.22" />
@@ -223,7 +232,7 @@ export function SkyPath({ s }: { s: SunState }) {
           {moonNow > -0.5 ? (
             <g>
               <circle cx={mx} cy={my} r="20" opacity={1 - cover * 0.8} fill={`url(#${id}moonglow)`} />
-              <MoonGlyph fraction={s.moon.fraction} x={mx - 7} y={my - 7} width="14" height="14" />
+              <MoonGlyph fraction={phase.fraction} x={mx - 7} y={my - 7} width="14" height="14" />
             </g>
           ) : (
             <circle cx={mx} cy={my} r="3.5" fill="#cbd5e1" fillOpacity="0.25" stroke="#cbd5e1" strokeOpacity="0.6" strokeWidth="1" />
@@ -241,11 +250,27 @@ export function SkyPath({ s }: { s: SunState }) {
 
         </g>
       </svg>
-      <div className="mt-2 flex justify-between text-[0.6875rem] text-muted-foreground tabular-nums">
+      <input
+        type="range"
+        aria-label="Sky preview time"
+        aria-valuetext={formatClock(now)}
+        min={0}
+        max={DAY - 1}
+        value={now}
+        onChange={(event) => setPreview(event.currentTarget.valueAsNumber)}
+        className="block h-10 w-full cursor-pointer accent-primary"
+      />
+      <div className="flex justify-between text-[0.6875rem] text-muted-foreground tabular-nums">
         {[0, 360, 720, 1080, 1440].map((t) => (
           <span key={t}>{formatClock(t % DAY, { minute: undefined })}</span>
         ))}
       </div>
+      {preview !== null && (
+        <div className="mt-2 flex items-center justify-between text-sm tabular-nums">
+          <span>{formatClock(now)}</span>
+          <button type="button" className="control-glass min-h-10 rounded-full px-4 text-primary" onClick={() => setPreview(null)}>Now</button>
+        </div>
+      )}
     </figure>
   );
 }

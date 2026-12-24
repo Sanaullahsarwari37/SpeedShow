@@ -32,7 +32,7 @@ export async function probe(signal: AbortSignal, backup: boolean, timeoutMs = 30
   let res: Response;
   try {
     res = await fetch(url, { headers: requestHeaders(backup), signal: limit.signal, cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok || res.redirected) throw new Error(`HTTP ${res.status}`);
     if ((backup && !res.headers.has("x-speedshow")) || (await res.arrayBuffer()).byteLength) throw new Error("Invalid test response");
   } finally {
     limit.done();
@@ -81,8 +81,10 @@ export function sendUpload(body: Blob, backup: boolean, timeout: number, signal:
       sent = e.loaded;
     };
     xhr.onload = () => {
+      if (/text\/html/i.test(xhr.getResponseHeader("Content-Type") ?? "") ||
+          (backup && xhr.getResponseHeader("X-SpeedShow") !== "1")) return finish(0);
       if (xhr.status >= 200 && xhr.status < 300) meter.add(body.size - sent);
-      finish(backup && xhr.getResponseHeader("X-SpeedShow") !== "1" ? 0 : xhr.status);
+      finish(xhr.status);
     };
     xhr.onerror = xhr.onabort = xhr.ontimeout = () => finish(0);
     signal.addEventListener("abort", abort, { once: true });

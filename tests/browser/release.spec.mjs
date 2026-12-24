@@ -67,6 +67,7 @@ test("network deep link masks IPv6 and preserves details after a failed refresh"
 });
 
 test("weather link recovers from an outage and opens the sky chart on demand", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await open(page, "/#weather");
   const weather = page.locator("#weather");
   await expect(weather).toContainText("Weather isn't loading");
@@ -85,6 +86,17 @@ test("weather link recovers from an outage and opens the sky chart on demand", a
   await expect(chart).toHaveCount(0);
   await weather.getByText("Sun & moon", { exact: true }).click();
   await expect(chart).toBeVisible();
+  await expect(weather.locator(".precip.snow")).toBeAttached();
+  await expect(weather.locator("[data-sky-body]")).toHaveCount(0);
+  const slider = weather.getByRole("slider", { name: "Sky preview time" });
+  await slider.press("Home");
+  await expect(slider).toHaveValue("0");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("1");
+  await expect(chart).toHaveAttribute("aria-label", /12:01 AM/);
+  await weather.getByRole("button", { name: "Now", exact: true }).click();
+  await expect(weather.getByRole("button", { name: "Now", exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect(button(page, "Cancel auto-start")).toHaveCount(0);
   expect(probes.get(page)).toEqual([]);
 });
@@ -115,7 +127,7 @@ test("offline manual start gives immediate feedback without probing", async ({ p
   expect(probes.get(page)).toEqual([]);
 });
 
-async function runLowDataTest(page, uploadStatus) {
+async function runLowDataTest(page, uploadStatus, contentType = "application/octet-stream") {
   const transferred = { download: 0, upload: 0 };
   await page.route(edge, async route => {
     const request = route.request();
@@ -123,7 +135,7 @@ async function runLowDataTest(page, uploadStatus) {
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (request.method() === "POST") {
       transferred.upload += request.postDataBuffer().length;
-      return route.fulfill({ status: uploadStatus, headers });
+      return route.fulfill({ status: uploadStatus, headers, contentType });
     }
     const size = Number(new URL(request.url()).searchParams.get("bytes"));
     transferred.download += size;
@@ -151,6 +163,12 @@ test("failed uploads keep the download without publishing a complete result", as
   expect(upload).toBeGreaterThan(0);
   expect(upload).toBeLessThanOrEqual(5_000_000);
   await expect(page.locator("#test dl").first()).toContainText(/Download.*\d.*bps/);
+  await expect(page.locator("#test dl").first()).toContainText("Unavailable");
+  await expect(button(page, "Share")).toHaveCount(0);
+});
+
+test("an HTML login page cannot confirm an upload", async ({ page }) => {
+  await runLowDataTest(page, 200, "text/html");
   await expect(page.locator("#test dl").first()).toContainText("Unavailable");
   await expect(button(page, "Share")).toHaveCount(0);
 });

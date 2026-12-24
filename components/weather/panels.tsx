@@ -29,7 +29,7 @@ export function SunMoon({ s }: { s: SunState }) {
     <Surface as="div" className="mt-2">
       <div className="grid items-center md:grid-cols-[0.9fr_1.1fr]">
         <div className="min-w-0 p-3 sm:p-5">
-          <SkyPath s={s} />
+          <SkyPath key={s.midnight} s={s} />
           <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3">
             {([["up", "Sunrise", s.rise], ["down", "Sunset", s.set]] as const).map(([dir, label, t]) => (
               <div key={dir} className="flex flex-wrap items-center gap-x-2">

@@ -171,7 +171,12 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
               const response = await fetch(downUrl(fallback, size), {
                 signal: ctl.signal, cache: "no-store", headers: requestHeaders(fallback),
               });
-              if (!response.ok || !response.body || response.headers.get("content-type")?.includes("text/html") || (fallback && !response.headers.has("x-speedshow"))) throw new Error("Download failed");
+              if (!response.ok || response.redirected || !response.body || response.headers.get("content-type")?.includes("text/html") || (fallback && response.headers.get("x-speedshow") !== "1")) throw new Error("Download failed");
+              const length = response.headers.get("content-length");
+              if (length !== null && Number(length) !== size) {
+                await response.body.cancel();
+                throw new Error("Unexpected download size");
+              }
               colo = response.headers.get("cf-meta-colo") ?? colo;
               const reader = response.body.getReader();
               let received = 0;
@@ -234,7 +239,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
         const rate = limited ? throughput(measured, t) : estimate.sample(t, meter.total);
         metrics[dir] = rate;
         if (t - lastChange >= 1600 && !limited && rate != null) {
-          const next = streamTarget(rate, limited);
+          const next = streamTarget(rate, limited, upload);
           lastChange = t;
           if (target !== next) {
             target = next;
