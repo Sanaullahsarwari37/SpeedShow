@@ -42,6 +42,7 @@ const Scale = memo(function Scale({ unit }: { unit: RateUnit }) {
 interface Props {
   state: TestState;
   unit: RateUnit;
+  onIntent: () => void;
   onToggle: () => void;
 }
 
@@ -74,7 +75,7 @@ function Dial({ value, unit, uploading, label }: { value: number | null; unit: R
   );
 }
 
-export function SpeedReadout({ state, unit, onToggle }: Props) {
+export function SpeedReadout({ state, unit, onIntent, onToggle }: Props) {
   const { phase, running, download } = state;
   const uploading = phase === "upload";
   const value = uploading ? state.upload : download;
@@ -92,7 +93,10 @@ export function SpeedReadout({ state, unit, onToggle }: Props) {
   return (
     <div className="mx-auto flex w-full max-w-[clamp(16rem,40svh,23rem)] flex-col items-center gap-2 pb-1 sm:gap-4 sm:pb-2">
       <Dial key={phase} value={value} unit={unit} uploading={uploading} label={label} />
-      <Button variant={running ? "outline" : "liquid"} onClick={onToggle} className="h-11 min-w-36 rounded-full px-6 text-sm">
+      <Button variant={running ? "outline" : "liquid"}
+        onPointerDown={onIntent}
+        onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") onIntent(); }}
+        onClick={onToggle} className="h-11 min-w-36 rounded-full px-6 text-sm">
         <Icon className={running ? "fill-current" : undefined} /> {action}
       </Button>
     </div>

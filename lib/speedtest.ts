@@ -1,5 +1,5 @@
 import { abortError, probe, uploadBlob, sendUpload, requestHeaders, downUrl } from "@/lib/speed-transport";
-import { chooseServer, EDGE_CHUNK, LOW_LIMIT, latencyStats, median, streamTarget, PayloadBudget } from "@/lib/measurement";
+import { chooseServer, EDGE_CHUNK, LOW_LIMIT, latencyStats, median, nextUploadSize, streamTarget, PayloadBudget } from "@/lib/measurement";
 import { RecentFlow, StabilityWindow, throughput, TransferEstimate } from "@/lib/transfer";
 import { coloName } from "@/lib/colos";
 import type { SpeedMetrics, SpeedResult } from "@/lib/types";
@@ -127,7 +127,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
     const upload = dir === "upload";
     const body = upload ? uploadBlob() : null;
     const budget = new PayloadBudget(limited ? LOW_LIMIT : Infinity);
-    const estimate = new TransferEstimate(dir);
+    const estimate = new TransferEstimate(dir, stats.latency);
     const meter = new Meter();
     const recent = new RecentFlow();
     const ctl = new AbortController();
@@ -153,6 +153,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
       active++;
       let chunk = 16000;
       try {
+        if (upload && !limited && slot > 0) await sleep(Math.min(500, slot * 160), ctl.signal);
         while (!ctl.signal.aborted && budget.remaining > 0) {
           if (slot >= target) {
             await sleep(150, ctl.signal);
@@ -164,9 +165,8 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
           try {
             if (upload) {
               const status = await sendUpload(body!.slice(0, size), fallback, timeout, ctl.signal, meter);
-              if (!estimate.confirm(status, size, meter.elapsed())) throw new Error("Upload rejected");
-              const took = Math.max(50, performance.now() - start);
-              chunk = Math.round(Math.min(32000000, Math.max(4000, size * 800 / took)));
+              if (!estimate.confirm(status, size, limited ? undefined : meter.elapsed())) throw new Error("Upload rejected");
+              chunk = nextUploadSize(size, performance.now() - start, stats.latency, slot);
             } else {
               const response = await fetch(downUrl(fallback, size), {
                 signal: ctl.signal, cache: "no-store", headers: requestHeaders(fallback),
@@ -239,7 +239,7 @@ export async function runSpeedTest({ signal, lowData, preferBackup, onUpdate }: 
         const rate = limited ? throughput(measured, t) : estimate.sample(t, meter.total);
         metrics[dir] = rate;
         if (t - lastChange >= 1600 && !limited && rate != null) {
-          const next = streamTarget(rate, limited, upload);
+          const next = streamTarget(rate, limited, upload, stats.latency);
           lastChange = t;
           if (target !== next) {
             target = next;

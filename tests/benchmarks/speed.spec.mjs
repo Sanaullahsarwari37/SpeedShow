@@ -39,7 +39,7 @@ function fixture(baseURL) {
   });
 }
 
-for (const [down, up, latency] of [[8, 4, 40], [24, 8, 80]]) {
+for (const [down, up, latency] of [[8, 4, 40], [24, 8, 80], [6, 1.5, 150]]) {
   test(`standard test at ${down}/${up} Mbps, ${latency} ms`, async ({ page, baseURL }) => {
     const server = fixture(baseURL).listen(0, "127.0.0.1");
     await once(server, "listening");

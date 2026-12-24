@@ -195,10 +195,10 @@ export function SpeedTest() {
               </h1>
               <UnitSwitch unit={rateUnit} onChange={setRateUnit} />
             </div>
-            <SpeedReadout state={state} unit={rateUnit} onToggle={running ? stop : retest} />
+            <SpeedReadout state={state} unit={rateUnit} onIntent={() => setAutomatic(false)} onToggle={running ? stop : retest} />
             <div className="mx-auto flex min-h-9 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-muted-foreground">
               {automatic && !lowData && !running && (
-                <Button size="sm" onClick={() => setAutomatic(false)}>Cancel auto-start</Button>
+                <Button size="sm" onPointerDown={() => setAutomatic(false)} onClick={() => setAutomatic(false)}>Cancel auto-start</Button>
               )}
               <span>{running ? formatBytes(state.bytes) + " transferred" : result ? result.consistency :
                 lowData ? "Up to 10 MB of test data" : automatic ? "Starts in " + countdown + "s · May use hundreds of MB" : "May use hundreds of MB"}</span>

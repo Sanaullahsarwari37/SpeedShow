@@ -31,7 +31,7 @@ This runs TypeScript checks, unit tests, a production build and Playwright. To u
 
 ### Controlled speed benchmark
 
-After a production build, run `npm run benchmark` separately from the browser suite. Chromium transfers real HTTP payloads over loopback with browser limits of 8/4 Mbps at 40 ms and 24/8 Mbps at 80 ms. The test prints the displayed values and checks each throughput against a broad 80–110% regression window. Protocol overhead, scheduling and CPU contention affect the readings. These limits exercise the meter locally and cannot predict an ISP or Fast.com result.
+After a production build, run `npm run benchmark` separately from the browser suite. Chromium transfers real HTTP payloads over loopback with browser limits of 8/4 Mbps at 40 ms, 24/8 Mbps at 80 ms and 6/1.5 Mbps at 150 ms. The test prints the displayed values and checks each throughput against a broad 80–110% regression window. Protocol overhead, scheduling and CPU contention affect the readings. These limits exercise the meter locally and cannot predict an ISP or Fast.com result.
 
 GitHub Actions runs the suite on pull requests and pushes to main. Browser tests simulate network, weather and bandwidth responses and exercise the local fallback API directly. They verify behavior and payload limits. Live ISP throughput and production deployment health require separate checks.
 

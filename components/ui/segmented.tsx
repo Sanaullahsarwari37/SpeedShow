@@ -31,7 +31,7 @@ interface Props<T extends string> {
 }
 
 const SIZE = {
-  lens: "relative size-10 rounded-full [&_svg]:size-[1.125rem]",
+  lens: "relative size-11 touch-manipulation rounded-full [&_svg]:pointer-events-none [&_svg]:size-[1.125rem]",
   sm: "min-h-8 min-w-8 px-2.5 text-xs [&_svg]:size-3.5",
   md: "min-h-8 min-w-8 px-3 text-xs [&_svg]:size-3.5",
 } as const;

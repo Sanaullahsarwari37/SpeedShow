@@ -14,9 +14,21 @@ export class PayloadBudget {
   }
 }
 
-export function streamTarget(mbps: number, limited: boolean, upload = false) {
+export function streamTarget(mbps: number, limited: boolean, upload = false, latencyMs = 0) {
   if (limited || (upload && mbps >= 2 && mbps < 10)) return 3;
+  if (upload && latencyMs >= 100 && mbps >= 0.5 && mbps < 2) return 2;
   return mbps < 2 ? 1 : mbps < 10 ? 2 : mbps < 40 ? 4 : mbps < 150 ? 6 : 8;
+}
+
+/** Fit the next upload to a transfer interval, excluding the idle round trip.
+ * Limit growth after a fast acknowledgement to avoid oversized retries. */
+export function nextUploadSize(bytes: number, elapsedMs: number, latencyMs: number, slot = 0) {
+  const transferMs = Math.max(50, elapsedMs - latencyMs);
+  // Vary request durations so parallel workers do not all sit idle
+  // waiting for their acknowledgements at the same time.
+  const interval = Math.max(900, Math.min(1800, latencyMs * 9));
+  const targetMs = interval * [1, 0.73, 1.17][slot % 3];
+  return Math.round(Math.min(32_000_000, Math.max(4000, bytes * Math.min(8, targetMs / transferMs))));
 }
 
 export function median(xs: number[]) {

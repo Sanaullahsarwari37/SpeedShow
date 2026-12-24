@@ -39,8 +39,8 @@ test("the glass selector follows system changes only in System mode", async ({ p
   const expectLensAligned = async () => {
     const selected = await rail.getByRole("radio", { checked: true }).boundingBox();
     const lens = await rail.locator(".lens").boundingBox();
-    expect(Math.abs(lens.x - selected.x)).toBeLessThan(1);
-    expect(Math.abs(lens.y - selected.y)).toBeLessThan(1);
+    expect(Math.abs(lens.x + lens.width / 2 - selected.x - selected.width / 2)).toBeLessThan(1);
+    expect(Math.abs(lens.y + lens.height / 2 - selected.y - selected.height / 2)).toBeLessThan(1);
   };
   await expectLensAligned();
   await system.press("ArrowRight");
@@ -196,6 +196,9 @@ test("a low-data run completes inside the per-direction budgets", async ({ page 
     expect(bytes).toBeGreaterThan(0);
     expect(bytes).toBeLessThanOrEqual(5_000_000);
   }
+  await button(page, "Test again").click();
+  await button(page, "Stop test").click();
+  await expect(button(page, "Start test")).toBeVisible();
 });
 
 test("failed uploads keep the download without publishing a complete result", async ({ page }) => {
@@ -251,4 +254,45 @@ test("fallback API accepts zero-byte probes and bounds transfers", async ({ requ
   }
   const upload = await request.post("/api/speed", { headers, data: Buffer.alloc(1024) });
   expect(upload.status()).toBe(204);
+});
+
+test.describe("touch targets", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 780 } });
+
+  test("the full theme track accepts taps, including the rim", async ({ page }) => {
+    await open(page, "/#network");
+    const rail = page.getByRole("radiogroup", { name: "Colour theme" });
+    const box = await rail.boundingBox();
+    for (const [name, fraction] of [["Dark", 5/6], ["Light", 1/2], ["System", 1/6]]) {
+      const x = box.x + box.width * fraction;
+      if (name === "Light") await page.mouse.click(x, box.y + 2);
+      else await page.touchscreen.tap(x, box.y + 2);
+      await expect(rail.getByRole("radio", { name: name + " mode" })).toBeChecked({ timeout: 1500 });
+    }
+  });
+
+  test("a tap can start, stop and immediately restart the test", async ({ page }) => {
+    await open(page, "/#network");
+    await page.getByRole("link", { name: "Speed test", exact: true }).tap();
+    for (let i = 0; i < 2; i++) {
+      await button(page, "Start test").tap();
+      await button(page, "Stop test").tap();
+      await expect(button(page, "Start test")).toBeVisible();
+    }
+  });
+});
+
+test("holding Start through the countdown does not turn the click into Stop", async ({ page }) => {
+  await page.route(edge, route => route.fulfill({
+    status: 200, headers: { "access-control-allow-origin": "*" }, body: "",
+  }));
+  await open(page);
+  await expect(page.locator(".meter-well")).toContainText("Starts in 1s");
+  const start = button(page, "Start test");
+  await start.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  await page.mouse.up();
+  await expect(button(page, "Stop test")).toBeVisible({ timeout: 800 });
+  await button(page, "Stop test").click();
 });

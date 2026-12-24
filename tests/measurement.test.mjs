@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chooseServer, latencyStats, LOW_LIMIT, PayloadBudget, streamTarget } from "../lib/measurement.ts";
+import { chooseServer, latencyStats, LOW_LIMIT, nextUploadSize, PayloadBudget, streamTarget } from "../lib/measurement.ts";
 import test from "node:test";
 import { RecentFlow, StabilityWindow, TransferEstimate } from "../lib/transfer.ts";
 import { formatMs, speedLabel } from "../lib/format.ts";
@@ -137,4 +137,26 @@ test("parallel upload acknowledgements exclude the complete warm-up burst", () =
   assert.equal(up.sample(2100, 0), 4);
   assert.equal(streamTarget(4, false, true), 3);
   assert.equal(streamTarget(4, false), 2);
+});
+
+test("staggered acknowledgement windows smooth bursts while counting pauses", () => {
+  const up = new TransferEstimate("upload");
+  up.confirm(200, 1000, 0);
+  for (let t = 1000; t <= 6000; t += 500) up.confirm(204, 500000, t);
+  assert.equal(up.sample(6000, 0), 8);
+  assert.equal(up.sample(6250, 0), 8);
+  assert.ok(up.sample(7500, 0) < 7);
+});
+
+test("high latency allows more warm-up and does not force tiny uploads", () => {
+  const down = new TransferEstimate("download", 400);
+  down.sample(100, 1);
+  assert.equal(down.sample(1500, 100000), null);
+  assert.equal(down.sample(2500, 250000), null);
+  assert.equal(down.sample(3500, 1250000), 8);
+  assert.equal(streamTarget(1.5, false, true, 150), 2);
+  assert.notEqual(nextUploadSize(64000, 850, 150, 0), nextUploadSize(64000, 850, 150, 1));
+  assert.equal(nextUploadSize(16000, 900, 800), 128000);
+  assert.equal(nextUploadSize(32000000, 10, 100), 32000000);
+  assert.equal(nextUploadSize(4000, 8000, 50), 4000);
 });
