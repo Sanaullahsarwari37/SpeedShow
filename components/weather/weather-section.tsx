@@ -44,14 +44,14 @@ export const WeatherSection = React.memo(function WeatherSection({
   const weather = useWeather(lat, lon, active, !testing);
   React.useEffect(() => {
     if (active) return;
-    const load = () => setActive(true);
+    const load = () => React.startTransition(() => setActive(true));
     if (location.hash === "#weather" || !("IntersectionObserver" in window)) {
       load();
       return;
     }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) load();
-    }, { rootMargin: "64px 0px" });
+    }, { rootMargin: "240px 0px" });
     if (body.current) observer.observe(body.current);
     const navigate = () => { if (location.hash === "#weather") load(); };
     window.addEventListener("hashchange", navigate);

@@ -417,14 +417,17 @@
   transition: stroke-dashoffset 300ms cubic-bezier(0.2, 0.6, 0.35, 1);
 }
 
-/* Keep one live blur on the scrolling header. Layered gradients supply
-   the reflections on stationary cards and controls without nested filters. */
+/* Keep mobile scrolling independent of the pixels passing under the header. */
 @media (max-width: 767px), (hover: none) and (pointer: coarse) {
-  .glass, .control-glass, .btn-liquid {
+  .frosted, .glass, .control-glass, .btn-liquid {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .frosted { background-color: var(--surface); }
   .glass { background-color: var(--frost); }
+  .glass::after, .sky-panel::after, .skeleton::after { display: none; }
+  .lazy-section { content-visibility: visible; }
+  .is-scrolling :is(.precip > i, .star, .drift-a, .drift-b, .bolt, .lightning, .bubble, .wave-1, .wave-2) { animation-play-state: paused; }
   .rise-in { animation-duration: 280ms; }
   .lens-track { --lens-duration: 220ms; }
   .precip > i:nth-child(even), .star:nth-child(3n) { display: none; }

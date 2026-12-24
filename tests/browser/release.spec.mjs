@@ -328,4 +328,58 @@ test.describe("mobile motion", () => {
     await expect(page.locator("#network")).toBeInViewport();
     await expect(page.locator("html")).not.toHaveClass(/js-reveal/);
   });
+
+  test("a throttled swipe crosses weather without repeated section layout reads", async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route("**/api/weather?*", async route => {
+      await pending;
+      const now = new Date();
+      const local = i => new Date(now.getTime() + 16200000 + i * 3600000).toISOString().slice(0, 16);
+      const current = { time: local(0), temp: 4, code: 71, isDay: true, humidity: 80, windKmh: 5, windDir: 90, pressure: 1012, cloudCover: 90 };
+      await route.fulfill({ json: {
+        latitude: network.latitude, longitude: network.longitude, timezone: network.timezone, utcOffsetSec: 16200,
+        updatedAt: now.toISOString(), nowcast: [], air: null, current,
+        daily: Array.from({ length: 10 }, (_, i) => ({ date: local(i * 24).slice(0, 10), code: 71, max: 5, min: -2, precipProb: 95 })),
+        hourly: Array.from({ length: 25 }, (_, i) => ({ ...current, time: local(i).slice(0, 14) + "00", precipProb: 95 })),
+      } });
+    });
+    await open(page, "/#weather");
+    const weather = page.locator("#weather");
+    const height = () => weather.evaluate(el => el.offsetHeight);
+    const placeholder = await height();
+    release();
+    await expect(weather.locator(".sky-panel")).toBeVisible();
+    const loaded = await height();
+    expect(Math.abs(placeholder - loaded)).toBeLessThan(100);
+    const active = page.locator('nav a[aria-current="location"]');
+    await expect(active).toHaveText("Weather");
+    await expect(page.locator("header")).toHaveCSS("backdrop-filter", "none");
+    await page.evaluate(() => {
+      window.scrollStats = { reads: 0, events: 0, start: scrollY };
+      window.addEventListener("scroll", () => window.scrollStats.events++, { passive: true });
+      for (const section of document.querySelectorAll("#test, #weather, #network")) {
+        const measure = section.getBoundingClientRect.bind(section);
+        section.getBoundingClientRect = () => { window.scrollStats.reads++; return measure(); };
+      }
+    });
+    const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", {
+      type, touchPoints: y ? [{ x: 190, y }] : [],
+    });
+    await touch("touchStart", 720);
+    for (let i = 1; i <= 18; i++) await touch("touchMove", 720 - 26 * i);
+    await expect(weather.locator(".precip > i").first()).toHaveCSS("animation-play-state", "paused");
+    await touch("touchEnd");
+    await page.waitForFunction(() => window.scrollStats.events >= 4);
+    const stats = await page.evaluate(() => ({ ...window.scrollStats, moved: scrollY - window.scrollStats.start }));
+    await expect(weather.locator(".precip > i").first()).toHaveCSS("animation-play-state", "running");
+    expect(stats.moved).toBeGreaterThan(100);
+    expect(stats.reads).toBeLessThan(6);
+    for (const name of ["Connection", "Speed test"]) {
+      await page.getByRole("link", { name, exact: true }).tap();
+      await expect(active).toHaveText(name);
+    }
+  });
 });

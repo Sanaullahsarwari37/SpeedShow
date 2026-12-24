@@ -20,27 +20,47 @@ export function NavLinks({ items }: { items: readonly NavItem[] }) {
     const ids = items.map((i) => i.href.split("#")[1]).filter(Boolean);
     const sections = ids.flatMap((id) => document.getElementById(id) ?? []);
     if (!sections.length) return;
-    let frame = 0;
+    // Select the last section in the top band. IntersectionObserver tracks
+    // layout changes and native swipes without reading each box every frame.
+    if (!("IntersectionObserver" in window)) return;
+    const footer = document.querySelector("footer");
+    const visible = new Set<Element>();
+    let atEnd = false;
     const update = () => {
-      frame = 0;
-      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const line = Math.max(130, window.innerHeight * 0.3);
-      const current = window.scrollY < 8 ? sections[0] : bottom ? sections.at(-1) : sections.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
-      setActive(current?.id ?? null);
+      const section = atEnd ? sections.at(-1) : sections.findLast(el => visible.has(el));
+      if (section) setActive(section.id);
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+    // The final card can be shorter than the remaining viewport.
+    const end = new IntersectionObserver(([entry]) => {
+      atEnd = entry.intersectionRatio >= 0.5;
+      update();
+    }, { threshold: 0.5 });
+    if (footer) end.observe(footer);
+
+    let band: IntersectionObserver | undefined;
+    let height = 0;
+    const observe = () => {
+      // Ignore small resizes caused by the phone's address bar during swipes.
+      if (Math.abs(innerHeight - height) < 100) return;
+      height = innerHeight;
+      const bottom = Math.max(0, height - Math.max(130, Math.round(height * 0.3)));
+      band?.disconnect();
+      visible.clear();
+      band = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        update();
+      }, { rootMargin: "0px 0px -" + bottom + "px 0px" });
+      sections.forEach(el => band?.observe(el));
     };
-    const observer = new ResizeObserver(schedule);
-    sections.forEach((el) => observer.observe(el));
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    update();
+    observe();
+    window.addEventListener("resize", observe);
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      band?.disconnect();
+      end.disconnect();
+      window.removeEventListener("resize", observe);
     };
   }, [items]);
 

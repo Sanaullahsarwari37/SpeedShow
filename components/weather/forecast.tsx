@@ -258,7 +258,7 @@ export function HourlyForecast({ hours, title, isToday, units }: { hours: Weathe
         role="tabpanel"
         aria-labelledby={`${tabsId}-${tab}`}
         tabIndex={0}
-        className="[scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] snap-x snap-proximity overflow-x-auto overscroll-x-contain px-4 motion-safe:scroll-smooth pt-6 pb-3 scroll-px-4 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
+        className="[scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] md:snap-x md:snap-proximity overflow-x-auto overscroll-x-contain px-4 motion-safe:scroll-smooth pt-6 pb-3 scroll-px-4 md:[mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-16px),transparent)] sm:px-5"
       >
         <div style={{ width }} className="relative">
           {isToday ? <div aria-hidden="true" className="absolute inset-y-0 left-0 rounded-xl bg-foreground/[0.06]" style={{ width: COL }} /> : null}
@@ -314,7 +314,7 @@ export function DailyForecast({ days, today, selected, onSelect, units }: {
   return (
     <Surface as="div">
       <SurfaceHeader icon={CalendarDays} title={days.length + "-day forecast"} />
-      <ul className="flex snap-x snap-proximity gap-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-x-auto overscroll-x-contain p-2 sm:gap-2 sm:p-3">
+      <ul className="flex md:snap-x md:snap-proximity gap-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-x-auto overscroll-x-contain p-2 sm:gap-2 sm:p-3">
         {days.map((d) => {
           const isToday = d.date === today;
           const active = d.date === (selected ?? today);
